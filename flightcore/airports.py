@@ -13,6 +13,8 @@ import json
 import unicodedata
 from pathlib import Path
 
+from . import i18n
+
 # Aeroporti di partenza del portale.
 HOME_AIRPORTS = {
     "VCE": "Venezia Marco Polo",
@@ -203,33 +205,57 @@ def name(code: str) -> str | None:
 
 # Names for presentation, independent of route planning and saved quotes.
 DISPLAY_NAMES = {
-    "VCE": ("Venezia", "Venezia Marco Polo"),
-    "TSF": ("Treviso", "Treviso Antonio Canova"),
-    "BCN": ("Barcellona", "Barcellona El Prat"),
-    "BGY": ("Bergamo", "Bergamo Orio al Serio"),
-    "VRN": ("Verona", "Verona Valerio Catullo"),
-    "BLQ": ("Bologna", "Bologna Guglielmo Marconi"),
-    "FCO": ("Roma", "Roma Fiumicino Leonardo da Vinci"),
-    "CIA": ("Roma", "Roma Ciampino"),
-    "MXP": ("Milano", "Milano Malpensa"),
-    "LIN": ("Milano", "Milano Linate"),
-    "LHR": ("Londra", "Londra Heathrow"),
-    "LGW": ("Londra", "Londra Gatwick"),
-    "STN": ("Londra", "Londra Stansted"),
-    "LTN": ("Londra", "Londra Luton"),
-    "CDG": ("Parigi", "Parigi Charles de Gaulle"),
-    "ORY": ("Parigi", "Parigi Orly"),
-    "BVA": ("Parigi", "Parigi Beauvais-Tillé"),
-    "MAD": ("Madrid", "Madrid Barajas Adolfo Suárez"),
-    "LIS": ("Lisbona", "Lisbona Humberto Delgado"),
-    "OPO": ("Porto", "Porto Francisco Sá Carneiro"),
+    "it": {
+        "VCE": ("Venezia", "Venezia Marco Polo"),
+        "TSF": ("Treviso", "Treviso Antonio Canova"),
+        "BCN": ("Barcellona", "Barcellona El Prat"),
+        "BGY": ("Bergamo", "Bergamo Orio al Serio"),
+        "VRN": ("Verona", "Verona Valerio Catullo"),
+        "BLQ": ("Bologna", "Bologna Guglielmo Marconi"),
+        "FCO": ("Roma", "Roma Fiumicino Leonardo da Vinci"),
+        "CIA": ("Roma", "Roma Ciampino"),
+        "MXP": ("Milano", "Milano Malpensa"),
+        "LIN": ("Milano", "Milano Linate"),
+        "LHR": ("Londra", "Londra Heathrow"),
+        "LGW": ("Londra", "Londra Gatwick"),
+        "STN": ("Londra", "Londra Stansted"),
+        "LTN": ("Londra", "Londra Luton"),
+        "CDG": ("Parigi", "Parigi Charles de Gaulle"),
+        "ORY": ("Parigi", "Parigi Orly"),
+        "BVA": ("Parigi", "Parigi Beauvais-Tillé"),
+        "MAD": ("Madrid", "Madrid Barajas Adolfo Suárez"),
+        "LIS": ("Lisbona", "Lisbona Humberto Delgado"),
+        "OPO": ("Porto", "Porto Francisco Sá Carneiro"),
+    },
+    "en": {
+        "VCE": ("Venice", "Venice Marco Polo"),
+        "TSF": ("Treviso", "Treviso Antonio Canova"),
+        "BCN": ("Barcelona", "Barcelona El Prat"),
+        "BGY": ("Bergamo", "Bergamo Orio al Serio"),
+        "VRN": ("Verona", "Verona Valerio Catullo"),
+        "BLQ": ("Bologna", "Bologna Guglielmo Marconi"),
+        "FCO": ("Rome", "Rome Fiumicino Leonardo da Vinci"),
+        "CIA": ("Rome", "Rome Ciampino"),
+        "MXP": ("Milan", "Milan Malpensa"),
+        "LIN": ("Milan", "Milan Linate"),
+        "LHR": ("London", "London Heathrow"),
+        "LGW": ("London", "London Gatwick"),
+        "STN": ("London", "London Stansted"),
+        "LTN": ("London", "London Luton"),
+        "CDG": ("Paris", "Paris Charles de Gaulle"),
+        "ORY": ("Paris", "Paris Orly"),
+        "BVA": ("Paris", "Paris Beauvais-Tillé"),
+        "MAD": ("Madrid", "Madrid Barajas Adolfo Suárez"),
+        "LIS": ("Lisbon", "Lisbon Humberto Delgado"),
+        "OPO": ("Porto", "Porto Francisco Sá Carneiro"),
+    },
 }
 
 
-@functools.lru_cache(maxsize=1)
-def _italian_names() -> dict[str, dict[str, str]]:
-    """Snapshot da Wikidata, vedi ``italian_names``."""
-    path = Path(__file__).with_name("data") / "airport_names_it.json"
+@functools.lru_cache(maxsize=len(i18n.LANGUAGES))
+def _localized_names(language: str) -> dict[str, dict[str, str]]:
+    """Snapshot da Wikidata nella lingua, vedi ``airport_names``."""
+    path = Path(__file__).with_name("data") / f"airport_names_{language}.json"
     try:
         return json.loads(path.read_text(encoding="utf-8"))["airports"]
     except (OSError, ValueError, KeyError):
@@ -243,16 +269,20 @@ def _airport_metadata():
     return airportsdata.load("IATA")
 
 
-def details(code: str) -> dict[str, str]:
-    """Readable labels, also for quotes saved before names were introduced."""
+def details(code: str, language: str | None = None) -> dict[str, str]:
+    """Readable labels in the current language, also for quotes saved before names existed."""
     code = code.upper()
+    language = language or i18n.get()
     metadata = _airport_metadata().get(code, {})
-    italian = _italian_names().get(code, {})
+    localized = _localized_names(language).get(code, {})
     full_name = (
-        italian.get("name") or name(code) or metadata.get("name") or "Aeroporto non identificato"
+        localized.get("name")
+        or name(code)
+        or metadata.get("name")
+        or i18n.translate("Aeroporto non identificato", language)
     )
-    city = italian.get("city") or metadata.get("city") or full_name
-    city, full_name = DISPLAY_NAMES.get(code, (city, full_name))
+    city = localized.get("city") or metadata.get("city") or full_name
+    city, full_name = DISPLAY_NAMES[language].get(code, (city, full_name))
     # ISO 3166-1 alpha-2, for the flag next to the city name ("" if unknown).
     country = (metadata.get("country") or "").lower()
     return {"code": code, "city": city, "name": full_name, "country": country}
@@ -266,6 +296,16 @@ def _normalize(text: str) -> str:
     """Minuscolo e senza accenti, cosi' 'zurigo' trova 'Zürich'."""
     decomposed = unicodedata.normalize("NFKD", text.lower())
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
+
+@functools.lru_cache(maxsize=len(i18n.LANGUAGES))
+def _city_index(language: str) -> dict[str, list[str]]:
+    """City names of a language -> airports, like ``CITY_ALIASES`` ("venice" -> VCE)."""
+    index: dict[str, list[str]] = {}
+    codes = set(_localized_names(language)) | set(DISPLAY_NAMES[language])
+    for code in sorted(codes):
+        index.setdefault(_normalize(details(code, language)["city"]), []).append(code)
+    return index
 
 
 def search(keyword: str, limit: int = 10) -> list[dict]:
@@ -284,12 +324,17 @@ def search(keyword: str, limit: int = 10) -> list[dict]:
 
     # Gli alias hanno la precedenza: chi scrive "londra" vuole Londra, non un
     # aeroporto il cui nome inglese contiene per caso quelle lettere.
+    # In inglese valgono i nomi inglesi delle citta'; quelli italiani solo per intero.
+    language = i18n.get()
+    aliases = CITY_ALIASES if language == "it" else _city_index(language)
     alias_hits = [
         code
-        for alias, codes in CITY_ALIASES.items()
+        for alias, codes in aliases.items()
         if alias.startswith(needle) or needle == alias
         for code in codes
     ]
+    if language != "it":
+        alias_hits += CITY_ALIASES.get(needle, [])
 
     for code, airport_name in _catalog().items():
         haystack = _normalize(airport_name)
@@ -318,7 +363,7 @@ def search(keyword: str, limit: int = 10) -> list[dict]:
     return [
         {
             "code": code,
-            "name": catalog[code],
+            "name": catalog[code] if language == "it" else details(code)["name"],
             "city": details(code)["city"],
             "home": code in HOME_AIRPORTS,
         }
@@ -435,12 +480,17 @@ def destination_sets_info() -> list[dict]:
 
     reali = {
         "key": REAL_ROUTES_KEY,
-        "label": "Tutte le destinazioni servite",
+        "label": i18n.translate("Tutte le destinazioni servite"),
         "count": len({c for o in HOME_AIRPORTS for c in routes.destinations(o)}),
         "real": True,
     }
     curate = [
-        {"key": key, "label": label, "count": len(destination_set(key)), "real": False}
+        {
+            "key": key,
+            "label": i18n.translate(label),
+            "count": len(destination_set(key)),
+            "real": False,
+        }
         for key, (label, _) in DESTINATION_SETS.items()
     ]
     return [reali, *curate]

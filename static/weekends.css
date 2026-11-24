@@ -37,6 +37,11 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .restart { border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.12); color: #fff; border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 600; }
 .restart:hover { background: rgba(255,255,255,.22); }
 .restart:disabled { opacity: .7; cursor: wait; }
+.header-actions { display: flex; align-items: center; gap: 10px; }
+.language-switch { display: flex; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; overflow: hidden; }
+.language-switch a { color: #fff; text-decoration: none; font-size: 13px; font-weight: 700; letter-spacing: .04em; padding: 6px 11px; }
+.language-switch a:hover { background: rgba(255,255,255,.18); }
+.language-switch a[aria-current] { background: #fff; color: var(--brand-ink); }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 800; font-size: 19px; letter-spacing: -.3px; }
 .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: rgba(255,255,255,.16); font-size: 17px; transform: rotate(-30deg); }
 .hero { background: radial-gradient(1200px 400px at 80% -10%, rgba(255,255,255,.14), transparent 60%), linear-gradient(135deg, #0a2a5e 0%, #0b5fd6 70%, #2b7cf0 100%); color: #fff; padding: 104px 24px 132px; }

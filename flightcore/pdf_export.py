@@ -10,12 +10,20 @@ from zoneinfo import ZoneInfo
 from fpdf import FPDF
 
 from .airports import details as airport_details
+from .i18n import get as language
+from .i18n import tr
 
 FONTS = Path(__file__).with_name("data") / "fonts"
 FLAGS = Path(__file__).parents[1] / "static" / "flags"
 LOCAL = ZoneInfo("Europe/Rome")
-DAYS = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"]
-MONTHS = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"]
+DAYS = {
+    "it": ["lun", "mar", "mer", "gio", "ven", "sab", "dom"],
+    "en": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+}
+MONTHS = {
+    "it": ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"],
+    "en": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+}
 PER_CITY = 3  # default; the export asks the user
 MAX_PER_CITY = 1000  # only a sanity bound: a city has one line per weekend
 
@@ -36,7 +44,7 @@ DASH = "\u2013"
 
 def day(iso):
     d = datetime.fromisoformat(iso)
-    return f"{DAYS[d.weekday()]} {d.day} {MONTHS[d.month - 1]}"
+    return f"{DAYS[language()][d.weekday()]} {d.day} {MONTHS[language()][d.month - 1]}"
 
 
 def clock(iso):
@@ -44,11 +52,13 @@ def clock(iso):
 
 
 def euro(value):
+    if language() == "en":
+        return f"€{value:.0f}" if value == int(value) else f"€{value:.2f}"
     return f"{value:.0f} €" if value == int(value) else f"{value:.2f} €".replace(".", ",")
 
 
 def hours(minutes):
-    return f"{round(minutes / 60)} ore" if minutes else "—"
+    return f"{round(minutes / 60)} {tr('ore', 'h')}" if minutes else "—"
 
 
 def city(code):
@@ -115,10 +125,13 @@ def leg_lines(leg):
         if name not in airlines:
             airlines.append(name)
     stops = leg["segments"][:-1]
-    route = "diretto"
+    route = tr("diretto", "direct")
     if stops:
         via = ", ".join(segment["to_code"] for segment in stops)
-        route = f"{len(stops)} scal{'o' if len(stops) == 1 else 'i'} ({via})"
+        one = len(stops) == 1
+        route = (
+            f"{len(stops)} {tr('scalo' if one else 'scali', 'stop' if one else 'stops')} ({via})"
+        )
     return times, f"{' + '.join(airlines)} · {route}"
 
 
@@ -134,18 +147,33 @@ def subtitle(request):
     period = f"{day(request['start_date'])} {DASH} {day(request['end_date'])} {end.year}"
     if start == end:
         period = f"{day(request['start_date'])} {start.year}"
-    kind = "andata e ritorno" if request["trip_type"] != "one_way" else "solo andata"
+    round_trip = request["trip_type"] != "one_way"
+    kind = tr("andata e ritorno", "return") if round_trip else tr("solo andata", "one way")
     travelers = request["adults"] + request["children"] + request["infants"]
-    per = "a persona" if travelers == 1 else f"per {travelers} viaggiatori"
-    return f"Da {origins} · {period} · {kind}, prezzi {per}"
+    if travelers == 1:
+        per = tr("a persona", "per person")
+    else:
+        per = tr(f"per {travelers} viaggiatori", f"for {travelers} travelers")
+    return tr(
+        f"Da {origins} · {period} · {kind}, prezzi {per}",
+        f"From {origins} · {period} · {kind}, prices {per}",
+    )
 
 
 def checked_label(trips):
     stamps = [datetime.fromisoformat(t["checked_at"]).astimezone(LOCAL) for t in trips]
     first, last = min(stamps), max(stamps)
-    when = f"{first.day} {MONTHS[first.month - 1]} {first.year}"
-    span = f"alle {first:%H:%M}" if first == last else f"tra le {first:%H:%M} e le {last:%H:%M}"
-    return f"Prezzi visti su Google Flights il {when} {span}"
+    when = f"{first.day} {MONTHS[language()][first.month - 1]} {first.year}"
+    if first == last:
+        span = tr(f"alle {first:%H:%M}", f"at {first:%H:%M}")
+    else:
+        span = tr(
+            f"tra le {first:%H:%M} e le {last:%H:%M}", f"between {first:%H:%M} and {last:%H:%M}"
+        )
+    return tr(
+        f"Prezzi visti su Google Flights il {when} {span}",
+        f"Prices seen on Google Flights on {when} {span}",
+    )
 
 
 class Document(FPDF):
@@ -159,7 +187,8 @@ class Document(FPDF):
     def footer(self):
         self.text_style(8, "", MUTED)
         self.set_y(-11)
-        self.cell(0, 5, f"Weekend Finder · pagina {self.page_no()} di {{nb}}", align="C")
+        page = tr(f"pagina {self.page_no()} di {{nb}}", f"page {self.page_no()} of {{nb}}")
+        self.cell(0, 5, f"Weekend Finder · {page}", align="C")
 
     def text_style(self, size, style="", color=INK):
         self.set_font("Plex", style, size)
@@ -192,29 +221,45 @@ class Document(FPDF):
 def heading(pdf, request, trips, cities):
     pdf.text_style(24, "B")
     if not cities:
-        title = "Nessun volo trovato"
+        title = tr("Nessun volo trovato", "No flights found")
     elif len(cities) == 1:
-        title = f"Voli per {cities[0]['name']}"
+        title = tr(f"Voli per {cities[0]['name']}", f"Flights to {cities[0]['name']}")
     else:
-        title = "Dove andiamo?"
+        title = tr("Dove andiamo?", "Where shall we go?")
     pdf.cell(0, 11, title, new_x="LMARGIN", new_y="NEXT")
     pdf.text_style(10.5, "", MUTED)
     pdf.paragraph(5, subtitle(request))
     if trips:
-        pdf.paragraph(
-            5, f"{checked_label(trips)}. Possono cambiare: ricontrolla dal link prima di comprare."
+        warning = tr(
+            "Possono cambiare: ricontrolla dal link prima di comprare.",
+            "They may change: check again from the link before buying.",
         )
+        pdf.paragraph(5, f"{checked_label(trips)}. {warning}")
     else:
-        pdf.paragraph(6, "Con questi filtri non ci sono voli da mostrare.")
+        pdf.paragraph(
+            6,
+            tr(
+                "Con questi filtri non ci sono voli da mostrare.", "No flights match these filters."
+            ),
+        )
     pdf.ln(4)
 
 
 def summary_table(pdf, cities, round_trip):
     """One line per city, to choose at a glance."""
     pdf.text_style(13, "B")
-    pdf.cell(0, 8, f"Le mete in breve · {len(cities)} città", new_x="LMARGIN", new_y="NEXT")
+    title = tr(
+        f"Le mete in breve · {len(cities)} città",
+        f"Destinations at a glance · {len(cities)} cities",
+    )
+    pdf.cell(0, 8, title, new_x="LMARGIN", new_y="NEXT")
     columns = (52, 22, 70, WIDTH - 144)
-    labels = ("Città", "Da", "Weekend più economico", "Sul posto" if round_trip else "Durata")
+    labels = (
+        tr("Città", "City"),
+        tr("Da", "From"),
+        tr("Weekend più economico", "Cheapest weekend"),
+        tr("Sul posto", "At destination") if round_trip else tr("Durata", "Duration"),
+    )
 
     def column_labels():
         pdf.text_style(8.5, "B", MUTED)
@@ -243,7 +288,7 @@ def summary_table(pdf, cities, round_trip):
         pdf.text_style(10, "B", ACCENT)
         pdf.cell(columns[1], 6.4, euro(best["price"]))
         pdf.text_style(9.5)
-        pdf.cell(columns[2], 6.4, f"{dates(best)} · da {origin}")
+        pdf.cell(columns[2], 6.4, f"{dates(best)} · {tr('da', 'from')} {origin}")
         pdf.cell(columns[3], 6.4, hours(minutes), new_x="LMARGIN", new_y="NEXT")
 
 
@@ -264,11 +309,12 @@ def city_block(pdf, item, round_trip):
     pdf.cell(WIDTH - 40 - shift, 7, item["name"])
     pdf.text_style(14, "B", ACCENT)
     best = euro(item["trips"][0]["price"])
-    pdf.cell(40, 7, f"da {best}", align="R", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(40, 7, f"{tr('da', 'from')} {best}", align="R", new_x="LMARGIN", new_y="NEXT")
     pdf.text_style(8.5, "", MUTED)
-    found = (
-        "1 combinazione trovata" if item["count"] == 1 else f"{item['count']} combinazioni trovate"
-    )
+    if item["count"] == 1:
+        found = tr("1 combinazione trovata", "1 combination found")
+    else:
+        found = tr(f"{item['count']} combinazioni trovate", f"{item['count']} combinations found")
     pdf.cell(0, 5, f"{' · '.join(item['codes'])} · {found}", new_x="LMARGIN", new_y="NEXT")
     for index, trip in enumerate(item["trips"]):
         if pdf.get_y() + ROW > bottom:
@@ -279,10 +325,13 @@ def city_block(pdf, item, round_trip):
             pdf.rect(MARGIN, y + 0.5, COLUMNS[0] - 3, ROW - 2.5, style="F")
         origin = trip["outbound"]["segments"][0]["from_code"]
         home = trip["inbound"]["segments"][-1]["to_code"] if trip["inbound"] else origin
-        where = f"da {origin}" if home == origin else f"{origin}/{home}"
+        where = f"{tr('da', 'from')} {origin}" if home == origin else f"{origin}/{home}"
         pdf.two_lines(MARGIN + 1.5, y, COLUMNS[0] - 4, euro(trip["price"]), where)
         x = MARGIN + COLUMNS[0]
-        legs = (("Andata", trip["outbound"]), ("Ritorno", trip["inbound"]))
+        legs = (
+            (tr("Andata", "Outbound"), trip["outbound"]),
+            (tr("Ritorno", "Return"), trip["inbound"]),
+        )
         for (label, leg), width in zip(legs, COLUMNS[1:3], strict=True):
             if leg:
                 times, carrier = leg_lines(leg)
@@ -290,7 +339,8 @@ def city_block(pdf, item, round_trip):
                 pdf.two_lines(x, y, width - 2, times, f"{label} · {carrier}", link=link)
             x += width
         if round_trip:
-            pdf.two_lines(x, y, COLUMNS[3], hours(trip["useful_minutes"]), "sul posto", align="R")
+            at = tr("sul posto", "at destination")
+            pdf.two_lines(x, y, COLUMNS[3], hours(trip["useful_minutes"]), at, align="R")
         pdf.set_xy(MARGIN, y + ROW)
     pdf.ln(3)
 
@@ -299,7 +349,7 @@ def build_pdf(request, trips, per_city=PER_CITY):
     cities = by_city(trips, per_city)
     round_trip = request["trip_type"] != "one_way"
     pdf = Document()
-    pdf.set_title("Voli trovati")
+    pdf.set_title(tr("Voli trovati", "Flights found"))
     pdf.add_page()
     heading(pdf, request, trips, cities)
     if not cities:
@@ -307,12 +357,24 @@ def build_pdf(request, trips, per_city=PER_CITY):
     summary_table(pdf, cities, round_trip)
     pdf.add_page()
     pdf.text_style(13, "B")
-    pdf.cell(0, 8, "I voli, città per città", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(
+        0, 8, tr("I voli, città per città", "Flights, city by city"), new_x="LMARGIN", new_y="NEXT"
+    )
     pdf.text_style(9, "", MUTED)
-    notes = "Il prezzo somma due biglietti di sola andata separati e include solo il bagaglio base."
+    notes = tr(
+        "Il prezzo somma due biglietti di sola andata separati e include solo il bagaglio base.",
+        "The price adds up two separate one-way tickets and only includes the basic baggage.",
+    )
     if round_trip:
-        notes += ' "Sul posto" sono le ore tra l\'atterraggio e il decollo del ritorno.'
-    pdf.paragraph(4.6, notes + " Tocca un volo per aprirlo su Google Flights.")
+        notes += tr(
+            ' "Sul posto" sono le ore tra l\'atterraggio e il decollo del ritorno.',
+            ' "At destination" is the time between landing and the return take-off.',
+        )
+    notes += tr(
+        " Tocca un volo per aprirlo su Google Flights.",
+        " Tap a flight to open it on Google Flights.",
+    )
+    pdf.paragraph(4.6, notes)
     pdf.ln(3)
     for item in cities:
         city_block(pdf, item, round_trip)

@@ -140,13 +140,13 @@ completo. `groups` contiene una voce per città di destinazione con `city`,
 `destinations` (aeroporti della città trovati), `destination` (gli stessi codici
 separati da virgole, pronti per il filtro), `count`, `cheapest` (riepilogo più
 economico) e `featured` (primo viaggio secondo l'ordinamento scelto). `airports`
-mappa i codici a città e nome in italiano e a `country` (ISO 3166-1
+mappa i codici a città e nome nella lingua della richiesta e a `country` (ISO 3166-1
 alpha-2 minuscolo, per la bandiera in `static/flags/<country>.png`) (snapshot Wikidata in
-`flightcore/data/airport_names_it.json`, rigenerabile con
-`python -m flightcore.italian_names`).
+`flightcore/data/airport_names_it.json` e `airport_names_en.json`, rigenerabili con
+`python -m flightcore.airport_names`).
 
 `GET /api/search/jobs/<id>/export.pdf` restituisce gli stessi risultati come PDF
-da scaricare (`voli-weekend.pdf`): una pagina di sintesi con una riga per città
+da scaricare (`voli-weekend.pdf`, in inglese `weekend-flights.pdf`): una pagina di sintesi con una riga per città
 e poi, per ogni città, i `per_city` voli più economici (da 1 in su, predefinito 3; prima uno per
 weekend diverso, poi gli altri) con orari, compagnia, prezzo,
 ore sul posto e link a Google Flights. Accetta gli stessi filtri della
@@ -223,3 +223,14 @@ I minimi si leggono poi nel campo `calendar` del lavoro.
 - `POST /api/restart`: riavvia il portale (stesso processo, codice e pagine
   aggiornati). È il pulsante "Riavvia" in alto a destra; una ricerca in corso
   resta salvata e si riprende dopo.
+
+## Lingua
+
+Pagina, API e PDF parlano italiano o inglese. La lingua si sceglie con
+`?lang=it|en` (ricordata nel cookie `lang` per un anno), altrimenti col cookie,
+altrimenti con `Accept-Language`; il predefinito è l'italiano. Nella lingua
+scelta arrivano i messaggi di errore, `issues`, `current`, le note del piano,
+l'esito dei ricontrolli, i nomi di città e aeroporti e il PDF. I lavori salvano
+i messaggi in italiano e li traducono a ogni lettura, quindi una ricerca avviata
+in una lingua si può consultare nell'altra. Parametri, chiavi JSON e codici di
+stato non cambiano.

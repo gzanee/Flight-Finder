@@ -241,6 +241,9 @@ def test_pdf_export_follows_filters_without_calling_google(monkeypatch, tmp_path
     assert client.get(f"/api/search/jobs/{jid}/export.pdf?max_price=1").status_code == 200
     assert client.get(f"/api/search/jobs/{jid}/export.pdf?min_hours=NaN").status_code == 400
     assert client.get(f"/api/search/jobs/{jid}/export.pdf?per_city=500").status_code == 200
+    english = client.get(f"/api/search/jobs/{jid}/export.pdf?lang=en")
+    assert english.status_code == 200 and english.data.startswith(b"%PDF")
+    assert 'filename="weekend-flights.pdf"' in english.headers["Content-Disposition"]
     for bad in ("0", "-1", "x"):
         assert client.get(f"/api/search/jobs/{jid}/export.pdf?per_city={bad}").status_code == 400
     assert live.calls == calls

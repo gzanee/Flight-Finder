@@ -9,11 +9,11 @@ import threading
 from datetime import date, timedelta
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, request
+from flask import Flask, g, jsonify, request
 
 load_dotenv()
 
-from flightcore import airports, flexible_api  # noqa: E402
+from flightcore import airports, flexible_api, i18n  # noqa: E402
 from flightcore.flexible import FlexibleRequest, SearchValidationError, build_plan  # noqa: E402
 
 logging.basicConfig(
@@ -24,9 +24,40 @@ app = Flask(__name__)
 app.register_blueprint(flexible_api.blueprint)
 
 
+@app.before_request
+def language():
+    """Italian or English for this request: ?lang=, then the cookie, then the browser."""
+    chosen = i18n.pick(
+        request.args.get("lang"), request.cookies.get(i18n.COOKIE), request.accept_languages
+    )
+    g.language_token = i18n.set_language(chosen)
+
+
+@app.after_request
+def remember_language(response):
+    # An explicit choice is kept for the next visits and for the API calls of the page.
+    if request.args.get("lang") in i18n.LANGUAGES:
+        response.set_cookie(i18n.COOKIE, request.args["lang"], max_age=365 * 86400, samesite="Lax")
+    response.vary.add("Cookie")
+    response.vary.add("Accept-Language")
+    return response
+
+
+@app.teardown_request
+def forget_language(_exc):
+    token = g.pop("language_token", None)
+    if token is not None:
+        i18n.reset(token)
+
+
+@app.context_processor
+def template_language():
+    return {"lang": i18n.get(), "tr": i18n.tr, "translate": i18n.translate}
+
+
 @app.errorhandler(SearchValidationError)
 def invalid(exc):
-    return jsonify(success=False, error=str(exc)), 400
+    return jsonify(success=False, error=i18n.translate(str(exc))), 400
 
 
 def legacy_request(data, *, calendar=False):
@@ -94,7 +125,7 @@ def legacy_search():
     try:
         job_id = flexible_api.manager.create(spec, plan)
     except ValueError as exc:
-        return jsonify(error=str(exc)), 409
+        return jsonify(error=i18n.translate(str(exc))), 409
     return jsonify(success=True, id=job_id, status_url=f"/api/search/jobs/{job_id}"), 202
 
 
@@ -141,7 +172,7 @@ def relaunch():
 def api_restart():
     # After the reply is sent; a running search is saved and can be resumed.
     threading.Timer(0.5, relaunch).start()
-    return jsonify(success=True, message="Riavvio in corso.")
+    return jsonify(success=True, message=i18n.translate("Riavvio in corso."))
 
 
 @app.route("/api/cache", methods=["DELETE"])
@@ -149,7 +180,7 @@ def api_clear_cache():
     live = flexible_api.manager.live
     with live._lock:
         live._cache.clear()
-    return jsonify(success=True, message="Cache prezzi svuotata.")
+    return jsonify(success=True, message=i18n.translate("Cache prezzi svuotata."))
 
 
 if __name__ == "__main__":

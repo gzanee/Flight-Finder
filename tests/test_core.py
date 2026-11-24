@@ -136,7 +136,7 @@ def test_lista_personalizzata_non_scartata_silenziosamente(codes):
 
 def test_nomi_italiani_e_aeroporti_secondari_nella_citta():
     from flightcore import airports
-    from flightcore.italian_names import pick_city
+    from flightcore.airport_names import pick_city
 
     assert airports.details("GDN") == {
         "code": "GDN",
