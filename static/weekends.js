@@ -6,8 +6,20 @@ const LOCALE = LANG === 'en' ? 'en-GB' : 'it-IT';
 const tr = (it, en) => LANG === 'en' ? en : it;
 const days = tr(['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'], ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
 const NO_BUDGET = 100000;
-// Contrail design system: icon sprite, segmented thumbs, dialogs and tooltips.
+// Contrail design system: icon sprite, segmented thumbs, dialogs and tooltips;
+// Contrail Web: the filters drawer on narrow screens.
 if (window.Contrail) Contrail.init(document);
+if (window.ContrailWeb) ContrailWeb.init(document);
+// Theme: light by default, or dark, or the system setting. The choice is kept in this browser.
+{
+  const root = document.documentElement;
+  $('theme-choice').value = root.hasAttribute('data-theme') ? root.dataset.theme : 'auto';
+  $('theme-choice').onchange = event => {
+    const theme = event.target.value;
+    if (window.Contrail) Contrail.setTheme(theme); else if (theme === 'auto') root.removeAttribute('data-theme'); else root.dataset.theme = theme;
+    try { localStorage.setItem('flight-finder-theme', theme); } catch { /* storage optional */ }
+  };
+}
 const icon = (name, size = '') => `<svg class="ct-icon${size ? ' ct-icon--' + size : ''}" aria-hidden="true" focusable="false"><use href="#ct-icon-${name}"></use></svg>`;
 let jobId = null, pollTimer = null, offset = 0, rendering = '';
 let restorePending = true, rechecking = false, pollSequence = 0;
@@ -505,17 +517,14 @@ $('result-filters').oninput = () => {
   clearTimeout(filterTimer); pollSequence++; clearTimeout(pollTimer);
   filterTimer = setTimeout(refreshResults,250);
 };
-const wide = window.matchMedia('(min-width: 1024px)');
-const syncFiltersBox = () => { $('filters-box').open = wide.matches; };
-wide.addEventListener('change', syncFiltersBox); syncFiltersBox();
 
 // Highlights
 const recommendationIcons = {cheapest:'receipt', longest:'timer', balanced:'gauge'};
 function recommendationCard(title, trip, explanation, kind) {
   const label = `<span class="recommendation-label">${icon(recommendationIcons[kind],'sm')}${title}</span>`;
-  if (!trip) return `<div class="recommendation ct-card ct-card--outlined unavailable">${label}<p class="recommendation-reason">${explanation}</p></div>`;
+  if (!trip) return `<div class="recommendation cw-card unavailable">${label}<p class="recommendation-reason">${explanation}</p></div>`;
   const timeText = trip.useful_minutes != null ? `<span class="recommendation-time">${icon('clock','xs')}${duration(trip.useful_minutes)} ${trip.destination_airport_change ? tr('tra i voli','between flights') : tr('a destinazione','at destination')}</span>` : '';
-  return `<button type="button" class="recommendation ct-card ct-card--outlined ct-card--interactive ${kind}" data-trip="${escapeHTML(trip.id)}">${label}<span class="recommendation-city">${flag(trip.destination)}${escapeHTML(airportInfo(trip.destination).city)}</span><span class="recommendation-price">${money(trip.price)}</span><span class="recommendation-dates">${shortDay(trip.date)}${trip.return_date ? ' – '+shortDay(trip.return_date) : ''} · ${tr('da','from')} ${escapeHTML(airportInfo(trip.origin).city)}</span>${timeText}<span class="recommendation-reason">${explanation}</span></button>`;
+  return `<button type="button" class="recommendation cw-card cw-card--raised ${kind}" data-trip="${escapeHTML(trip.id)}">${label}<span class="recommendation-city">${flag(trip.destination)}${escapeHTML(airportInfo(trip.destination).city)}</span><span class="recommendation-price">${money(trip.price)}</span><span class="recommendation-dates">${shortDay(trip.date)}${trip.return_date ? ' – '+shortDay(trip.return_date) : ''} · ${tr('da','from')} ${escapeHTML(airportInfo(trip.origin).city)}</span>${timeText}<span class="recommendation-reason">${explanation}</span></button>`;
 }
 function renderRecommendations(job) {
   const r = job.recommendations, round = job.request.trip_type !== 'one_way';
@@ -539,16 +548,16 @@ function renderExploration(job) {
   $('result-pagination').hidden = grouped || !job.has_more && offset === 0;
   const running = ['running','cancelling'].includes(job.status);
   const empty = job.result_count
-    ? `<div class="ct-empty ct-empty--hero empty-results">${icon('funnel','xl').replace('ct-icon ','ct-icon ct-empty__illustration ')}<h3 class="ct-empty__title">${tr('Nessun viaggio con questi filtri','No trips match these filters')}</h3><p class="ct-empty__body">${tr('Prova ad alzare il prezzo massimo o ad azzerare i filtri.','Try raising the maximum price or resetting the filters.')}</p><div class="ct-empty__actions"><button type="button" class="ct-button" data-reset-results>${tr('Azzera filtri','Reset filters')}</button></div></div>`
+    ? `<div class="cw-state empty-results"><span class="cw-state__icon">${icon('funnel')}</span><h3 class="cw-state__title">${tr('Nessun viaggio con questi filtri','No trips match these filters')}</h3><p class="cw-state__body">${tr('Prova ad alzare il prezzo massimo o ad azzerare i filtri.','Try raising the maximum price or resetting the filters.')}</p><div class="cw-state__actions"><button type="button" class="ct-button" data-reset-results>${tr('Azzera filtri','Reset filters')}</button></div></div>`
     : running
-      ? `<div class="ct-empty ct-empty--hero empty-results searching"><span class="ct-spinner ct-spinner--lg ct-empty__illustration" aria-hidden="true"></span><h3 class="ct-empty__title">${tr('Stiamo cercando…','Searching…')}</h3><p class="ct-empty__body">${tr('I primi voli compaiono qui appena li troviamo.','The first flights show up here as soon as we find them.')}</p></div>`
-      : `<div class="ct-empty ct-empty--hero empty-results">${icon('airplane-tilt','xl').replace('ct-icon ','ct-icon ct-empty__illustration ')}<h3 class="ct-empty__title">${tr('Nessun volo trovato','No flights found')}</h3><p class="ct-empty__body">${tr('Prova altre date, aggiungi aeroporti vicini, accetta uno scalo o alza il budget.','Try other dates, add nearby airports, accept a stop or raise the budget.')}</p></div>`;
+      ? `<div class="cw-state empty-results searching"><span class="cw-state__icon"><span class="ct-spinner ct-spinner--lg" aria-hidden="true"></span></span><h3 class="cw-state__title">${tr('Stiamo cercando…','Searching…')}</h3><p class="cw-state__body">${tr('I primi voli compaiono qui appena li troviamo.','The first flights show up here as soon as we find them.')}</p></div>`
+      : `<div class="cw-state empty-results"><span class="cw-state__icon">${icon('airplane-tilt')}</span><h3 class="cw-state__title">${tr('Nessun volo trovato','No flights found')}</h3><p class="cw-state__body">${tr('Prova altre date, aggiungi aeroporti vicini, accetta uno scalo o alza il budget.','Try other dates, add nearby airports, accept a stop or raise the budget.')}</p></div>`;
   // Filter on every airport of the city in the full pool, not only those left by the filters.
   const cityValues = new Map(cityOptions(job.facets.destinations).map(([value]) => [airportInfo(value.split(',')[0]).city, value]));
   $('destination-groups').innerHTML = job.groups.length ? job.groups.map(group => {
     const t = group.featured, codes = group.destinations;
     const airports = codes.length === 1 ? airportInfo(codes[0]).name : `${codes.length} ${tr('aeroporti','airports')} · ${codes.join(', ')}`;
-    return `<button type="button" class="destination-card ct-card ct-card--outlined ct-card--interactive" data-destination="${escapeHTML(cityValues.get(group.city) || group.destination)}"><span class="destination-name"><strong>${flag(codes[0])}${escapeHTML(group.city)}</strong><small>${escapeHTML(airports)}</small></span><span class="destination-price"><small>${tr('da','from')}</small>${money(group.cheapest.price)}</span><span class="destination-best">${icon('calendar-blank','xs')}${shortDay(t.date)}${t.return_date ? ' – '+shortDay(t.return_date) : ''} · ${tr('da','from')} ${escapeHTML(airportInfo(t.origin).city)}</span><span class="destination-more">${countLabel(group.count,tr('opzione','option'),tr('opzioni','options'))}${icon('caret-right','xs')}</span></button>`;
+    return `<button type="button" class="destination-card cw-card cw-card--raised" data-destination="${escapeHTML(cityValues.get(group.city) || group.destination)}"><span class="destination-name"><strong>${flag(codes[0])}${escapeHTML(group.city)}</strong><small>${escapeHTML(airports)}</small></span><span class="destination-price"><small>${tr('da','from')}</small>${money(group.cheapest.price)}</span><span class="destination-best">${icon('calendar-blank','xs')}${shortDay(t.date)}${t.return_date ? ' – '+shortDay(t.return_date) : ''} · ${tr('da','from')} ${escapeHTML(airportInfo(t.origin).city)}</span><span class="destination-more">${countLabel(group.count,tr('opzione','option'),tr('opzioni','options'))}${icon('caret-right','xs')}</span></button>`;
   }).join('') : empty;
   $('results').innerHTML = job.results.length ? job.results.map(card).join('') : empty;
   $('prev-page').disabled = offset === 0; $('next-page').disabled = !job.has_more;
@@ -587,10 +596,10 @@ function leg(quote, title) {
     <div class="leg-airline">${airlineLogo(first)}</div>
     <div class="leg-body">
       <div class="leg-label">${title} · ${shortDay(first.departure)}</div>
-      <div class="leg-times">
-        <div class="leg-point"><strong>${localTime(first.departure)}</strong><span title="${escapeHTML(airportInfo(first.from_code).name)}">${escapeHTML(first.from_code)}</span></div>
-        <div class="leg-line"><span>${duration(quote.duration_min)}</span><i aria-hidden="true"></i><span class="${stops ? 'stops' : 'nonstop ct-success'}">${stops ? countLabel(stops,tr('scalo','stop'),tr('scali','stops')) + (via ? ' · ' + escapeHTML(via) : '') : tr('Diretto','Direct')}</span></div>
-        <div class="leg-point leg-point--end"><strong>${localTime(last.arrival)}${nextDay ? '<sup>+1</sup>' : ''}</strong><span title="${escapeHTML(airportInfo(last.to_code).name)}">${escapeHTML(last.to_code)}</span></div>
+      <div class="cw-leg">
+        <div class="cw-leg__point"><strong>${localTime(first.departure)}</strong><span title="${escapeHTML(airportInfo(first.from_code).name)}">${escapeHTML(first.from_code)}</span></div>
+        <div class="cw-leg__line"><span>${duration(quote.duration_min)}</span><span class="${stops ? 'stops' : 'nonstop ct-success'}">${stops ? countLabel(stops,tr('scalo','stop'),tr('scali','stops')) + (via ? ' · ' + escapeHTML(via) : '') : tr('Diretto','Direct')}</span></div>
+        <div class="cw-leg__point"><strong>${localTime(last.arrival)}${nextDay ? '<sup>+1</sup>' : ''}</strong><span title="${escapeHTML(airportInfo(last.to_code).name)}">${escapeHTML(last.to_code)}</span></div>
       </div>
       <div class="leg-meta">${escapeHTML(airlines)} · ${escapeHTML(numbers)}${stops && quote.self_transfer === true ? ` · <b class="ct-warning">${tr('cambio volo a carico tuo','self-transfer')}</b>` : ''}</div>
     </div>
@@ -612,17 +621,17 @@ function card(pair) {
     round ? `<span class="trip-fact">${icon('ticket','sm')}${tr('2 biglietti separati','2 separate tickets')}</span>` : '',
     {cabin:`<span class="trip-fact">${icon('suitcase','sm')}${tr('Trolley incluso','Cabin bag included')}</span>`,checked:`<span class="trip-fact">${icon('suitcase','sm')}${tr('Valigia inclusa','Checked bag included')}</span>`}[outbound.baggage] || '',
   ].join('');
-  return `<article class="trip ct-card ct-card--outlined" data-id="${escapeHTML(pair.id)}">
-    <div class="trip-main">
-      <div class="trip-head"><h3>${escapeHTML(airportInfo(origin).city)}${icon('arrow-right','sm')}${flag(dest)}${escapeHTML(airportInfo(dest).city)}</h3><span>${round ? countLabel(pair.nights,tr('notte','night'),tr('notti','nights')) : tr('Solo andata','One way')}${round && home !== origin ? tr(' · rientro a ',' · back to ') + escapeHTML(airportInfo(home).city) : ''}</span></div>
+  return `<article class="trip cw-result" data-id="${escapeHTML(pair.id)}">
+    <div class="cw-result__body trip-main">
+      <div class="trip-head"><h3 class="cw-result__title">${escapeHTML(airportInfo(origin).city)}${icon('arrow-right','sm')}${flag(dest)}${escapeHTML(airportInfo(dest).city)}</h3><span>${round ? countLabel(pair.nights,tr('notte','night'),tr('notti','nights')) : tr('Solo andata','One way')}${round && home !== origin ? tr(' · rientro a ',' · back to ') + escapeHTML(airportInfo(home).city) : ''}</span></div>
       <div class="legs">${leg(outbound,tr('Andata','Outbound'))}${round ? leg(pair.inbound,tr('Ritorno','Return')) : ''}</div>
       ${round && dest !== away ? `<p class="ct-callout ct-callout--warning trip-notice">${tr(`Arrivi a ${escapeHTML(airportInfo(dest).name)} e riparti da ${escapeHTML(airportInfo(away).name)}: il trasferimento è a carico tuo.`,`You land at ${escapeHTML(airportInfo(dest).name)} and fly back from ${escapeHTML(airportInfo(away).name)}: getting between them is up to you.`)}</p>` : ''}
       <div class="trip-facts">${tags}</div>
     </div>
-    <div class="trip-side">
-      <div class="trip-price"><strong>${money(pair.price)}</strong><span>${round ? tr('andata e ritorno','return') : tr('solo andata','one way')}${people > 1 ? `, ${people} ${tr('persone','people')}` : ''}</span></div>
+    <div class="cw-result__side trip-side">
+      <div class="cw-price trip-price"><strong>${money(pair.price)}</strong><span>${round ? tr('andata e ritorno','return') : tr('solo andata','one way')}${people > 1 ? `, ${people} ${tr('persone','people')}` : ''}</span></div>
       ${single ? `<p class="ct-callout single-ticket" title="${tr('Prezzo di Google per un solo biglietto di andata e ritorno con questo volo di andata. Il ritorno si sceglie su Google e può non essere quello mostrato qui.','Google’s price for a single return ticket with this outbound flight. The return is chosen on Google and may not be the one shown here.')}">${tr(`Con questa andata Google vende un biglietto A/R unico da ${money(single)}, ma con un ritorno che può essere diverso da questo.`,`With this outbound Google sells a single return ticket from ${money(single)}, but its return may differ from this one.`)}</p>` : ''}
-      ${link(primary, `${tr('Vedi offerta','View deal')}${icon('arrow-up-right','sm')}`, 'ct-button ct-button--sm trip-offer')}
+      ${link(primary, `${tr('Vedi offerta','View deal')}${icon('arrow-up-right','sm')}`, 'ct-button ct-button--sm cw-button-ink trip-offer')}
       ${round ? `<div class="leg-links">${link(outbound.booking_url,tr('Solo andata','Outbound only'),'ct-link')}${link(pair.inbound.booking_url,tr('Solo ritorno','Return only'),'ct-link')}</div>` : ''}
       <div class="price-age ${pair.needs_recheck ? 'stale' : ''}"><span>${pair.needs_recheck ? `<span class="ct-warning">${tr('Prezzo da aggiornare','Price needs updating')}</span>` : tr('Prezzo delle ','Price as of ') + checked}</span><button type="button" class="recheck ct-button ct-button--plain ct-button--sm">${icon('arrows-clockwise','sm')}${tr('Aggiorna','Update')}</button></div>
       <div class="recheck-output" role="status"></div>

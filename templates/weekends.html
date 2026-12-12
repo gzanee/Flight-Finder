@@ -8,114 +8,118 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Flight Finder · {{ tr('Voli economici, anche con date flessibili', 'Cheap flights, flexible dates too') }}</title>
 <meta name="description" content="{{ tr('Cerca voli da più aeroporti, con date esatte o flessibili, e trova il weekend o il viaggio più conveniente.', 'Search flights from several airports, with exact or flexible dates, and find the cheapest weekend or trip.') }}">
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
 <link rel="stylesheet" href="{{ url_for('contrail_asset', filename='contrail-tokens.css') }}">
 <link rel="stylesheet" href="{{ url_for('contrail_asset', filename='contrail.css') }}">
+<link rel="stylesheet" href="{{ url_for('contrail_asset', filename='contrail-web.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='weekends.css') }}">
 <script src="{{ url_for('contrail_asset', filename='icons.js') }}" defer></script>
 <script src="{{ url_for('contrail_asset', filename='contrail.js') }}" defer></script>
+<script src="{{ url_for('contrail_asset', filename='contrail-web.js') }}" defer></script>
 <script src="{{ url_for('static', filename='weekends.js') }}" defer></script>
 </head>
-<body class="ct-root">
-<div class="app">
+<body class="ct-root cw-page">
+<div class="cw-app">
 
-<aside class="search-panel ct-sheet" aria-labelledby="app-title">
-  <header class="ct-sheet-header app-header">
-    <div class="ct-sheet-header__titles">
-      <h1 class="ct-sheet-header__title app-title" id="app-title"><a href="/">{{ icon('airplane-tilt') }}Flight Finder</a></h1>
-      <p class="ct-sheet-header__subtitle">{{ tr('Voli economici, anche con date flessibili', 'Cheap flights, flexible dates too') }}</p>
-    </div>
-    <div class="ct-sheet-header__actions">
-      <nav class="language-switch" aria-label="{{ tr('Lingua', 'Language') }}"><a href="?lang=it" hreflang="it" lang="it" data-lang="it"{% if lang == 'it' %} aria-current="true"{% endif %}>IT</a><a href="?lang=en" hreflang="en" lang="en" data-lang="en"{% if lang == 'en' %} aria-current="true"{% endif %}>EN</a></nav>
-      <button id="restart" class="ct-icon-button ct-icon-button--sm" type="button" aria-label="{{ tr('Riavvia il portale per caricare le ultime modifiche', 'Restart the portal to load the latest changes') }}" data-ct-tooltip="{{ tr('Riavvia', 'Restart') }}">{{ icon('arrows-clockwise') }}</button>
-    </div>
-  </header>
-
-  <div class="search-summary" id="search-summary">
-    <div class="search-summary__text"><span class="ct-form-item__label">{{ tr('La tua ricerca', 'Your search') }}</span><span id="search-summary-text"></span></div>
-    <button type="button" class="ct-button ct-button--sm" id="edit-search" aria-expanded="false" aria-controls="trip-form">{{ icon('pencil-simple') }}<span>{{ tr('Modifica', 'Edit') }}</span></button>
+<header class="cw-bar">
+  <a class="cw-bar__brand" href="/" aria-label="Flight Finder"><span class="brand-mark" aria-hidden="true">{{ icon('airplane-tilt-fill') }}</span><span class="brand-name">Flight Finder</span></a>
+  <div class="cw-bar__actions">
+    <label class="ct-select theme-select"><span class="ct-visually-hidden">{{ tr('Tema', 'Theme') }}</span><select id="theme-choice"><option value="light">{{ tr('Chiaro', 'Light') }}</option><option value="dark">{{ tr('Scuro', 'Dark') }}</option><option value="auto">{{ tr('Sistema', 'System') }}</option></select>{{ caret() }}</label>
+    <nav class="language-switch" aria-label="{{ tr('Lingua', 'Language') }}"><a href="?lang=it" hreflang="it" lang="it" data-lang="it"{% if lang == 'it' %} aria-current="true"{% endif %}>IT</a><a href="?lang=en" hreflang="en" lang="en" data-lang="en"{% if lang == 'en' %} aria-current="true"{% endif %}>EN</a></nav>
+    <button id="restart" class="ct-icon-button ct-icon-button--sm ct-icon-button--plain" type="button" aria-label="{{ tr('Riavvia il portale per caricare le ultime modifiche', 'Restart the portal to load the latest changes') }}" data-ct-tooltip="{{ tr('Riavvia', 'Restart') }}">{{ icon('arrows-clockwise') }}</button>
   </div>
+</header>
 
-  <form id="trip-form" class="search-form" novalidate>
-    <div class="search-body">
-      <div class="mode-row">
-        <div class="ct-segmented" data-target="trip-type" role="radiogroup" aria-label="{{ tr('Tipo di viaggio', 'Trip type') }}"><label><input type="radio" name="trip-type-choice" value="round_trip">{{ tr('Andata e ritorno', 'Return') }}</label><label><input type="radio" name="trip-type-choice" value="one_way">{{ tr('Solo andata', 'One way') }}</label></div>
-        <div class="ct-segmented" data-target="date-mode" role="radiogroup" aria-label="{{ tr('Date', 'Dates') }}"><label><input type="radio" name="date-mode-choice" value="fixed">{{ tr('Date esatte', 'Exact dates') }}</label><label><input type="radio" name="date-mode-choice" value="flexible">{{ tr('Date flessibili', 'Flexible dates') }}</label></div>
+<main class="cw-main portal">
+  <section class="intro" id="features" aria-labelledby="intro-title">
+    <h1 class="cw-headline cw-headline--3 intro-title" id="intro-title">{{ tr('Trova il volo giusto, al prezzo giusto.', 'Find the right flight, at the right price.') }}</h1>
+    <p class="cw-lead intro-lead">{{ tr('Confronta tutte le compagnie, da più aeroporti insieme. Hai date flessibili? Troviamo noi i giorni più convenienti.', 'Compare every airline, from several airports at once. Flexible dates? We find the cheapest days for you.') }}</p>
+  </section>
+
+  <section class="search" aria-label="{{ tr('Ricerca', 'Search') }}">
+    <div class="search-summary" id="search-summary">
+      <div class="search-summary__text"><span class="search-summary__label">{{ tr('La tua ricerca', 'Your search') }}</span><span id="search-summary-text" class="search-summary__value"></span></div>
+      <button type="button" class="ct-button ct-button--sm" id="edit-search" aria-expanded="false" aria-controls="trip-form">{{ icon('pencil-simple', 'sm') }}<span>{{ tr('Modifica ricerca', 'Edit search') }}</span></button>
+    </div>
+
+    <form id="trip-form" class="cw-query search-form" novalidate>
+      <div class="cw-query__options">
+        <div class="ct-segmented ct-segmented--sm" data-target="trip-type" role="radiogroup" aria-label="{{ tr('Tipo di viaggio', 'Trip type') }}"><label><input type="radio" name="trip-type-choice" value="round_trip">{{ tr('Andata e ritorno', 'Return') }}</label><label><input type="radio" name="trip-type-choice" value="one_way">{{ tr('Solo andata', 'One way') }}</label></div>
+        <div class="ct-segmented ct-segmented--sm" data-target="date-mode" role="radiogroup" aria-label="{{ tr('Date', 'Dates') }}"><label><input type="radio" name="date-mode-choice" value="fixed">{{ tr('Date esatte', 'Exact dates') }}</label><label><input type="radio" name="date-mode-choice" value="flexible">{{ tr('Date flessibili', 'Flexible dates') }}</label></div>
+        <span class="options-divider" aria-hidden="true"></span>
+        <div class="presets"><button id="preset-weekend" class="ct-chip" type="button">{{ icon('calendar-blank') }}{{ tr('Un weekend', 'A weekend') }}</button><button id="preset-anytime" class="ct-chip" type="button">{{ icon('sparkle') }}{{ tr('Qualsiasi giorno', 'Any day') }}</button></div>
       </div>
       <select id="trip-type" hidden><option value="round_trip">{{ tr('Andata e ritorno', 'Return') }}</option><option value="one_way">{{ tr('Sola andata', 'One way') }}</option></select>
       <select id="date-mode" hidden><option value="flexible">{{ tr('Date flessibili', 'Flexible dates') }}</option><option value="fixed">{{ tr('Date esatte', 'Exact dates') }}</option></select>
-      <div class="ct-cluster presets"><button id="preset-weekend" class="ct-chip" type="button">{{ icon('calendar-blank') }}{{ tr('Un weekend', 'A weekend') }}</button><button id="preset-anytime" class="ct-chip" type="button">{{ icon('sparkle') }}{{ tr('Qualsiasi giorno', 'Any day') }}</button></div>
 
-      <section class="route-card" aria-label="{{ tr('Itinerario', 'Route') }}">
-        <div class="route-row airport-picker" id="origins-picker">
-          <span class="route-icon">{{ icon('airplane-takeoff') }}</span>
-          <div class="route-body">
-            <span class="ct-form-item__label">{{ tr('Da', 'From') }}</span>
-            <div class="airport-chips" id="origins-chips"></div>
-            <input id="origins-query" class="route-input" placeholder="{{ tr('Aggiungi città o aeroporto', 'Add a city or airport') }}" autocomplete="off" role="combobox" aria-label="{{ tr('Aggiungi aeroporto di partenza', 'Add a departure airport') }}" aria-expanded="false" aria-autocomplete="list" aria-controls="origins-suggestions">
-            <div class="suggestions ct-menu" id="origins-suggestions" role="listbox" aria-label="{{ tr('Aeroporti di partenza suggeriti', 'Suggested departure airports') }}" hidden></div>
+      <!-- Where: several origins, and a destination that can be anywhere, a set, airports or whole countries. -->
+      <div class="cw-query__fields route-fields">
+        <div class="cw-query__field airport-field airport-picker" id="origins-picker">
+          <span class="cw-query__label">{{ icon('airplane-takeoff', 'xs') }}{{ tr('Da', 'From') }}</span>
+          <div class="airport-chips" id="origins-chips"></div>
+          <input id="origins-query" class="route-input" placeholder="{{ tr('Aggiungi città o aeroporto', 'Add a city or airport') }}" autocomplete="off" role="combobox" aria-label="{{ tr('Aggiungi aeroporto di partenza', 'Add a departure airport') }}" aria-expanded="false" aria-autocomplete="list" aria-controls="origins-suggestions">
+          <div class="suggestions ct-menu" id="origins-suggestions" role="listbox" aria-label="{{ tr('Aeroporti di partenza suggeriti', 'Suggested departure airports') }}" hidden></div>
+        </div>
+        <div class="cw-query__field airport-field" id="destination-field">
+          <div class="route-head"><span class="cw-query__label">{{ icon('airplane-landing', 'xs') }}{{ tr('A', 'To') }}</span><label class="ct-choice anywhere"><span>{{ tr('Ovunque', 'Anywhere') }}</span><input id="anywhere" type="checkbox" role="switch" class="ct-toggle" checked></label></div>
+          <label id="destination-set-field" class="destination-set"><span class="ct-visually-hidden">{{ tr('Che tipo di meta', 'Kind of destination') }}</span><select id="destination-set"><option value="real">{{ tr('Tutte le mete raggiungibili', 'Every reachable destination') }}</option>{% for key, info in destination_sets.items() %}<option value="{{ key }}">{{ translate(info[0]) }}</option>{% endfor %}</select>{{ caret() }}</label>
+          <div id="destinations-picker" class="airport-picker" hidden>
+            <div class="airport-chips" id="destinations-chips"></div>
+            <input id="destinations-query" class="route-input" placeholder="{{ tr('Città, aeroporto o paese', 'City, airport or country') }}" autocomplete="off" role="combobox" aria-label="{{ tr('Aggiungi aeroporto di destinazione', 'Add a destination airport') }}" aria-expanded="false" aria-autocomplete="list" aria-controls="destinations-suggestions">
+            <div class="suggestions ct-menu" id="destinations-suggestions" role="listbox" aria-label="{{ tr('Aeroporti di destinazione suggeriti', 'Suggested destination airports') }}" hidden></div>
           </div>
         </div>
-        <div class="route-row" id="destination-field">
-          <span class="route-icon">{{ icon('airplane-landing') }}</span>
-          <div class="route-body">
-            <div class="route-head"><span class="ct-form-item__label">{{ tr('A', 'To') }}</span><label class="ct-choice anywhere"><span>{{ tr('Ovunque', 'Anywhere') }}</span><input id="anywhere" type="checkbox" role="switch" class="ct-toggle" checked></label></div>
-            <label id="destination-set-field" class="ct-select ct-select--block"><span class="ct-visually-hidden">{{ tr('Che tipo di meta', 'Kind of destination') }}</span><select id="destination-set"><option value="real">{{ tr('Tutte le mete raggiungibili', 'Every reachable destination') }}</option>{% for key, info in destination_sets.items() %}<option value="{{ key }}">{{ translate(info[0]) }}</option>{% endfor %}</select>{{ caret() }}</label>
-            <div id="destinations-picker" class="airport-picker" hidden>
-              <div class="airport-chips" id="destinations-chips"></div>
-              <input id="destinations-query" class="route-input" placeholder="{{ tr('Città, aeroporto o paese', 'City, airport or country') }}" autocomplete="off" role="combobox" aria-label="{{ tr('Aggiungi aeroporto di destinazione', 'Add a destination airport') }}" aria-expanded="false" aria-autocomplete="list" aria-controls="destinations-suggestions">
-              <div class="suggestions ct-menu" id="destinations-suggestions" role="listbox" aria-label="{{ tr('Aeroporti di destinazione suggeriti', 'Suggested destination airports') }}" hidden></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div class="field-pair dates">
-        <label class="ct-form-item"><span class="ct-form-item__label" id="start-label">{{ tr('Partenza', 'Departure') }}</span><span class="ct-textfield ct-textfield--md"><input id="start-date" class="ct-textfield__input" type="date" required></span></label>
-        <label class="ct-form-item" id="end-field"><span class="ct-form-item__label" id="end-label">{{ tr('Ritorno', 'Return') }}</span><span class="ct-textfield ct-textfield--md"><input id="end-date" class="ct-textfield__input" type="date" required></span></label>
+        <label class="cw-query__field date-field"><span class="cw-query__label" id="start-label">{{ tr('Partenza', 'Departure') }}</span><input id="start-date" type="date" required></label>
+        <label class="cw-query__field date-field" id="end-field"><span class="cw-query__label" id="end-label">{{ tr('Ritorno', 'Return') }}</span><input id="end-date" type="date" required></label>
       </div>
       <p id="period-hint" class="form-hint"></p>
 
-      <fieldset id="departure-fields" class="leg-fields"><legend class="ct-form-item__label">{{ tr('Andata', 'Outbound') }}</legend>
-        <div id="departure-days" class="days" role="group" aria-label="{{ tr('Giorni di partenza', 'Departure days') }}"></div>
-        <div class="time-range">{{ icon('clock', 'sm') }}<span>{{ tr('dalle', 'from') }}</span><input id="departure-min" class="ct-time-input" type="time" value="00:00" required aria-label="{{ tr('Partenza andata dalle', 'Outbound departure from') }}"><span>{{ tr('alle', 'to') }}</span><input id="departure-max" class="ct-time-input" type="time" value="23:59" required aria-label="{{ tr('Partenza andata entro le', 'Outbound departure by') }}"></div>
-      </fieldset>
-      <fieldset id="return-fields" class="leg-fields"><legend class="ct-form-item__label">{{ tr('Ritorno', 'Return') }}</legend>
-        <div id="return-days" class="days" role="group" aria-label="{{ tr('Giorni di ritorno', 'Return days') }}"></div>
-        <div class="time-range">{{ icon('clock', 'sm') }}<span>{{ tr('dalle', 'from') }}</span><input id="return-min" class="ct-time-input" type="time" value="00:00" required aria-label="{{ tr('Partenza ritorno dalle', 'Return departure from') }}"><span>{{ tr('alle', 'to') }}</span><input id="return-max" class="ct-time-input" type="time" value="23:59" required aria-label="{{ tr('Partenza ritorno entro le', 'Return departure by') }}"></div>
-      </fieldset>
-
-      <div id="nights-fields" class="setting-row">
-        <span class="setting-row__label">{{ tr('Notti', 'Nights') }}</span>
-        <div class="nights">
-          <span class="ct-stepper"><button type="button" data-step="min-nights" data-delta="-1" aria-label="{{ tr('Meno notti minime', 'Fewer minimum nights') }}">{{ icon('minus', 'sm') }}</button><input id="min-nights" class="stepper-input" type="number" min="0" max="30" value="2" required aria-label="{{ tr('Notti minime', 'Minimum nights') }}"><button type="button" data-step="min-nights" data-delta="1" aria-label="{{ tr('Più notti minime', 'More minimum nights') }}">{{ icon('plus', 'sm') }}</button></span>
-          <span class="ct-secondary" aria-hidden="true">–</span>
-          <span class="ct-stepper"><button type="button" data-step="max-nights" data-delta="-1" aria-label="{{ tr('Meno notti massime', 'Fewer maximum nights') }}">{{ icon('minus', 'sm') }}</button><input id="max-nights" class="stepper-input" type="number" min="0" max="30" value="2" required aria-label="{{ tr('Notti massime', 'Maximum nights') }}"><button type="button" data-step="max-nights" data-delta="1" aria-label="{{ tr('Più notti massime', 'More maximum nights') }}">{{ icon('plus', 'sm') }}</button></span>
-        </div>
-      </div>
-
-      <details class="ct-disclosure travelers" id="travelers">
-        <summary><span class="summary-stack"><span class="ct-form-item__label">{{ tr('Viaggiatori', 'Travelers') }}</span><span id="travelers-summary" class="summary-value">{{ tr('1 adulto', '1 adult') }} · Economy</span></span>{{ icon('caret-right') }}</summary>
-        <div class="ct-disclosure__body disclosure-stack">
-          <ul class="ct-list ct-list--inset">
-            <li><div class="ct-list-item"><span class="ct-list-item__content"><span class="ct-list-item__title">{{ tr('Adulti', 'Adults') }}</span><span class="ct-list-item__subtitle">{{ tr('12 anni e più', '12 years and over') }}</span></span><span class="ct-stepper"><button type="button" data-step="adults" data-delta="-1" aria-label="{{ tr('Meno adulti', 'Fewer adults') }}">{{ icon('minus', 'sm') }}</button><input id="adults" class="stepper-input" type="number" min="1" max="9" value="1" required aria-label="{{ tr('Adulti', 'Adults') }}"><button type="button" data-step="adults" data-delta="1" aria-label="{{ tr('Più adulti', 'More adults') }}">{{ icon('plus', 'sm') }}</button></span></div></li>
-            <li><div class="ct-list-item"><span class="ct-list-item__content"><span class="ct-list-item__title">{{ tr('Bambini', 'Children') }}</span><span class="ct-list-item__subtitle">{{ tr('2–11 anni, con posto', '2–11 years, with a seat') }}</span></span><span class="ct-stepper"><button type="button" data-step="children" data-delta="-1" aria-label="{{ tr('Meno bambini', 'Fewer children') }}">{{ icon('minus', 'sm') }}</button><input id="children" class="stepper-input" type="number" min="0" max="8" value="0" required aria-label="{{ tr('Bambini', 'Children') }}"><button type="button" data-step="children" data-delta="1" aria-label="{{ tr('Più bambini', 'More children') }}">{{ icon('plus', 'sm') }}</button></span></div></li>
-            <li><div class="ct-list-item"><span class="ct-list-item__content"><span class="ct-list-item__title">{{ tr('Neonati', 'Infants') }}</span><span class="ct-list-item__subtitle">{{ tr('sotto i 2 anni, in braccio', 'under 2, on lap') }}</span></span><span class="ct-stepper"><button type="button" data-step="infants" data-delta="-1" aria-label="{{ tr('Meno neonati', 'Fewer infants') }}">{{ icon('minus', 'sm') }}</button><input id="infants" class="stepper-input" type="number" min="0" max="8" value="0" required aria-label="{{ tr('Neonati', 'Infants') }}"><button type="button" data-step="infants" data-delta="1" aria-label="{{ tr('Più neonati', 'More infants') }}">{{ icon('plus', 'sm') }}</button></span></div></li>
-          </ul>
-          <div class="field-pair">
-            <label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Classe', 'Class') }}</span><span class="ct-select ct-select--block"><select id="seat"><option value="economy">Economy</option><option value="premium-economy">Premium economy</option><option value="business">Business</option><option value="first">{{ tr('Prima', 'First') }}</option></select>{{ caret() }}</span></label>
-            <label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Bagaglio', 'Baggage') }}</span><span class="ct-select ct-select--block"><select id="baggage"><option value="base">{{ tr('Solo bagaglio piccolo', 'Small bag only') }}</option><option value="cabin">{{ tr('Con trolley in cabina', 'With cabin bag') }}</option><option value="checked">{{ tr('Con valigia in stiva', 'With checked bag') }}</option></select>{{ caret() }}</span></label>
+      <!-- When: weekdays and departure windows per leg, then the length of the stay. -->
+      <div class="plan-grid">
+        <fieldset id="departure-fields" class="plan-card"><legend class="plan-card__title">{{ icon('airplane-takeoff', 'sm') }}{{ tr('Andata', 'Outbound') }}</legend>
+          <div id="departure-days" class="days" role="group" aria-label="{{ tr('Giorni di partenza', 'Departure days') }}"></div>
+          <div class="time-range">{{ icon('clock', 'sm') }}<span>{{ tr('dalle', 'from') }}</span><input id="departure-min" class="ct-time-input" type="time" value="00:00" required aria-label="{{ tr('Partenza andata dalle', 'Outbound departure from') }}"><span>{{ tr('alle', 'to') }}</span><input id="departure-max" class="ct-time-input" type="time" value="23:59" required aria-label="{{ tr('Partenza andata entro le', 'Outbound departure by') }}"></div>
+        </fieldset>
+        <fieldset id="return-fields" class="plan-card"><legend class="plan-card__title">{{ icon('airplane-landing', 'sm') }}{{ tr('Ritorno', 'Return') }}</legend>
+          <div id="return-days" class="days" role="group" aria-label="{{ tr('Giorni di ritorno', 'Return days') }}"></div>
+          <div class="time-range">{{ icon('clock', 'sm') }}<span>{{ tr('dalle', 'from') }}</span><input id="return-min" class="ct-time-input" type="time" value="00:00" required aria-label="{{ tr('Partenza ritorno dalle', 'Return departure from') }}"><span>{{ tr('alle', 'to') }}</span><input id="return-max" class="ct-time-input" type="time" value="23:59" required aria-label="{{ tr('Partenza ritorno entro le', 'Return departure by') }}"></div>
+        </fieldset>
+        <div id="nights-fields" class="plan-card nights-card">
+          <span class="plan-card__title">{{ icon('moon', 'sm') }}{{ tr('Notti', 'Nights') }}</span>
+          <div class="nights">
+            <span class="ct-stepper"><button type="button" data-step="min-nights" data-delta="-1" aria-label="{{ tr('Meno notti minime', 'Fewer minimum nights') }}">{{ icon('minus', 'sm') }}</button><input id="min-nights" class="stepper-input" type="number" min="0" max="30" value="2" required aria-label="{{ tr('Notti minime', 'Minimum nights') }}"><button type="button" data-step="min-nights" data-delta="1" aria-label="{{ tr('Più notti minime', 'More minimum nights') }}">{{ icon('plus', 'sm') }}</button></span>
+            <span class="nights-dash" aria-hidden="true">–</span>
+            <span class="ct-stepper"><button type="button" data-step="max-nights" data-delta="-1" aria-label="{{ tr('Meno notti massime', 'Fewer maximum nights') }}">{{ icon('minus', 'sm') }}</button><input id="max-nights" class="stepper-input" type="number" min="0" max="30" value="2" required aria-label="{{ tr('Notti massime', 'Maximum nights') }}"><button type="button" data-step="max-nights" data-delta="1" aria-label="{{ tr('Più notti massime', 'More maximum nights') }}">{{ icon('plus', 'sm') }}</button></span>
           </div>
+          <span class="plan-card__note">{{ tr('minimo – massimo', 'minimum – maximum') }}</span>
         </div>
-      </details>
-
-      <div class="field-pair">
-        <label class="ct-form-item"><span class="ct-form-item__label" id="budget-label">{{ tr('Budget massimo', 'Maximum budget') }}</span><span class="ct-textfield ct-textfield--md"><input id="budget" class="ct-textfield__input" type="number" min="1" max="100000" step="1" placeholder="{{ tr('Nessun limite', 'No limit') }}" aria-describedby="budget-help"><span class="ct-secondary">€</span></span><small id="budget-help" class="ct-visually-hidden">{{ tr('Totale per tutti i viaggiatori', 'Total for all travelers') }}</small></label>
-        <label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Scali', 'Stops') }}</span><span class="ct-select ct-select--block"><select id="max-stops"><option value="0">{{ tr('Solo diretti', 'Direct only') }}</option><option value="1" selected>{{ tr('Fino a 1 scalo', 'Up to 1 stop') }}</option><option value="2">{{ tr('Fino a 2 scali', 'Up to 2 stops') }}</option><option value="3">{{ tr('Qualsiasi', 'Any') }}</option></select>{{ caret() }}</span></label>
       </div>
+
+      <!-- Who and how much, then the search button. -->
+      <div class="settings-row">
+        <details class="setting travelers" id="travelers">
+          <summary><span class="cw-query__label">{{ tr('Viaggiatori', 'Travelers') }}</span><span id="travelers-summary" class="setting__value">{{ tr('1 adulto', '1 adult') }} · Economy</span>{{ caret() }}</summary>
+          <div class="travelers-panel">
+            <ul class="ct-list ct-list--inset">
+              <li><div class="ct-list-item"><span class="ct-list-item__content"><span class="ct-list-item__title">{{ tr('Adulti', 'Adults') }}</span><span class="ct-list-item__subtitle">{{ tr('12 anni e più', '12 years and over') }}</span></span><span class="ct-stepper"><button type="button" data-step="adults" data-delta="-1" aria-label="{{ tr('Meno adulti', 'Fewer adults') }}">{{ icon('minus', 'sm') }}</button><input id="adults" class="stepper-input" type="number" min="1" max="9" value="1" required aria-label="{{ tr('Adulti', 'Adults') }}"><button type="button" data-step="adults" data-delta="1" aria-label="{{ tr('Più adulti', 'More adults') }}">{{ icon('plus', 'sm') }}</button></span></div></li>
+              <li><div class="ct-list-item"><span class="ct-list-item__content"><span class="ct-list-item__title">{{ tr('Bambini', 'Children') }}</span><span class="ct-list-item__subtitle">{{ tr('2–11 anni, con posto', '2–11 years, with a seat') }}</span></span><span class="ct-stepper"><button type="button" data-step="children" data-delta="-1" aria-label="{{ tr('Meno bambini', 'Fewer children') }}">{{ icon('minus', 'sm') }}</button><input id="children" class="stepper-input" type="number" min="0" max="8" value="0" required aria-label="{{ tr('Bambini', 'Children') }}"><button type="button" data-step="children" data-delta="1" aria-label="{{ tr('Più bambini', 'More children') }}">{{ icon('plus', 'sm') }}</button></span></div></li>
+              <li><div class="ct-list-item"><span class="ct-list-item__content"><span class="ct-list-item__title">{{ tr('Neonati', 'Infants') }}</span><span class="ct-list-item__subtitle">{{ tr('sotto i 2 anni, in braccio', 'under 2, on lap') }}</span></span><span class="ct-stepper"><button type="button" data-step="infants" data-delta="-1" aria-label="{{ tr('Meno neonati', 'Fewer infants') }}">{{ icon('minus', 'sm') }}</button><input id="infants" class="stepper-input" type="number" min="0" max="8" value="0" required aria-label="{{ tr('Neonati', 'Infants') }}"><button type="button" data-step="infants" data-delta="1" aria-label="{{ tr('Più neonati', 'More infants') }}">{{ icon('plus', 'sm') }}</button></span></div></li>
+            </ul>
+            <div class="field-pair">
+              <label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Classe', 'Class') }}</span><span class="ct-select ct-select--block"><select id="seat"><option value="economy">Economy</option><option value="premium-economy">Premium economy</option><option value="business">Business</option><option value="first">{{ tr('Prima', 'First') }}</option></select>{{ caret() }}</span></label>
+              <label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Bagaglio', 'Baggage') }}</span><span class="ct-select ct-select--block"><select id="baggage"><option value="base">{{ tr('Solo bagaglio piccolo', 'Small bag only') }}</option><option value="cabin">{{ tr('Con trolley in cabina', 'With cabin bag') }}</option><option value="checked">{{ tr('Con valigia in stiva', 'With checked bag') }}</option></select>{{ caret() }}</span></label>
+            </div>
+          </div>
+        </details>
+        <label class="setting"><span class="cw-query__label" id="budget-label">{{ tr('Budget massimo', 'Maximum budget') }}</span><span class="setting__input"><input id="budget" type="number" min="1" max="100000" step="1" placeholder="{{ tr('Nessun limite', 'No limit') }}" aria-describedby="budget-help"><span class="setting__unit">€</span></span><small id="budget-help" class="ct-visually-hidden">{{ tr('Totale per tutti i viaggiatori', 'Total for all travelers') }}</small></label>
+        <label class="setting"><span class="cw-query__label">{{ tr('Scali', 'Stops') }}</span><span class="setting__input"><select id="max-stops"><option value="0">{{ tr('Solo diretti', 'Direct only') }}</option><option value="1" selected>{{ tr('Fino a 1 scalo', 'Up to 1 stop') }}</option><option value="2">{{ tr('Fino a 2 scali', 'Up to 2 stops') }}</option><option value="3">{{ tr('Qualsiasi', 'Any') }}</option></select>{{ caret() }}</span></label>
+        <button class="ct-button ct-button--lg cw-button-ink cw-query__submit" id="plan-button" type="submit">{{ icon('magnifying-glass') }}<span>{{ tr('Cerca voli', 'Search flights') }}</span><span class="ct-spinner" aria-hidden="true"></span></button>
+      </div>
+      <div id="error" class="ct-callout ct-callout--danger form-error" role="alert" hidden></div>
 
       <details class="ct-disclosure more-filters">
-        <summary>{{ tr('Altri filtri', 'More filters') }}{{ icon('caret-right') }}</summary>
-        <div class="ct-disclosure__body disclosure-stack">
+        <summary>{{ icon('sliders-horizontal', 'sm') }}{{ tr('Altri filtri', 'More filters') }}{{ icon('caret-right') }}</summary>
+        <div class="ct-disclosure__body more-filters__grid">
           <section class="filter-group"><h3 class="group-title">{{ tr('Arrivi', 'Arrivals') }}</h3>
             <div class="field-pair"><label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Arrivo andata dalle', 'Outbound arrival from') }}</span><input id="departure-arrival-min" class="ct-time-input" type="time" value="00:00"></label><label class="ct-form-item"><span class="ct-form-item__label">{{ tr('entro le', 'by') }}</span><input id="departure-arrival-max" class="ct-time-input" type="time" value="23:59"></label></div>
             <div id="return-arrival-fields" class="field-pair"><label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Arrivo ritorno dalle', 'Return arrival from') }}</span><input id="return-arrival-min" class="ct-time-input" type="time" value="00:00"></label><label class="ct-form-item"><span class="ct-form-item__label">{{ tr('entro le', 'by') }}</span><input id="return-arrival-max" class="ct-time-input" type="time" value="23:59"></label></div>
@@ -132,12 +136,12 @@
               <label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Compagnie', 'Airlines') }}</span><span class="ct-select ct-select--block"><select id="airline-mode"><option value="all">{{ tr('Tutte', 'All') }}</option><option value="low_cost">{{ tr('Solo low cost', 'Low-cost only') }}</option></select>{{ caret() }}</span></label>
               <label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Solo queste compagnie', 'Only these airlines') }}</span><span class="ct-textfield ct-textfield--md"><input id="airlines" class="ct-textfield__input" placeholder="{{ tr('Es. FR, U2, V7', 'E.g. FR, U2, V7') }}"></span></label>
             </div>
-            <ul class="ct-list ct-list--inset">
-              <li><label class="ct-list-item"><span class="ct-list-item__content"><span class="ct-list-item__title">{{ tr('Escludi le tariffe Basic economy', 'Exclude Basic economy fares') }}</span></span><input id="exclude-basic-economy" type="checkbox" class="ct-check"></label></li>
-              <li><label class="ct-list-item"><span class="ct-list-item__content"><span class="ct-list-item__title">{{ tr('Accetta scali con cambio volo a carico mio', 'Accept self-transfer layovers') }}</span></span><input id="self-transfer" type="checkbox" class="ct-check"></label></li>
-              <li><label class="ct-list-item"><span class="ct-list-item__content"><span class="ct-list-item__title">{{ tr('Accetta il cambio di aeroporto durante lo scalo', 'Accept changing airports during a layover') }}</span></span><input id="airport-change" type="checkbox" class="ct-check"></label></li>
-              <li><label class="ct-list-item"><span class="ct-list-item__content"><span class="ct-list-item__title">{{ tr('Scali solo in area Schengen', 'Layovers in the Schengen area only') }}</span></span><input id="schengen-transfers" type="checkbox" class="ct-check"></label></li>
-            </ul>
+            <div class="check-list">
+              <label class="ct-choice"><input id="exclude-basic-economy" type="checkbox" class="ct-check"><span>{{ tr('Escludi le tariffe Basic economy', 'Exclude Basic economy fares') }}</span></label>
+              <label class="ct-choice"><input id="self-transfer" type="checkbox" class="ct-check"><span>{{ tr('Accetta scali con cambio volo a carico mio', 'Accept self-transfer layovers') }}</span></label>
+              <label class="ct-choice"><input id="airport-change" type="checkbox" class="ct-check"><span>{{ tr('Accetta il cambio di aeroporto durante lo scalo', 'Accept changing airports during a layover') }}</span></label>
+              <label class="ct-choice"><input id="schengen-transfers" type="checkbox" class="ct-check"><span>{{ tr('Scali solo in area Schengen', 'Layovers in the Schengen area only') }}</span></label>
+            </div>
           </section>
           <section class="filter-group" id="return-airport-fields"><h3 class="group-title">{{ tr('Aeroporti del ritorno', 'Return airports') }}</h3>
             <label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Rientro a', 'Back to') }}</span><span class="ct-select ct-select--block"><select id="return-airport"><option value="same">{{ tr('Stesso aeroporto di partenza', 'Same departure airport') }}</option><option value="group">{{ tr('Uno qualsiasi tra quelli di partenza', 'Any of the departure airports') }}</option></select>{{ caret() }}</span></label>
@@ -146,34 +150,20 @@
           </section>
         </div>
       </details>
-    </div>
-
-    <div class="search-footer">
-      <div id="error" class="ct-callout ct-callout--danger form-error" role="alert" hidden></div>
-      <button class="ct-button ct-button--primary ct-button--lg ct-button--block" id="plan-button" type="submit">{{ icon('magnifying-glass') }}<span>{{ tr('Cerca voli', 'Search flights') }}</span><span class="ct-spinner" aria-hidden="true"></span></button>
-    </div>
-  </form>
-</aside>
-
-<main class="content">
-  <section class="welcome" id="features" aria-labelledby="welcome-title">
-    <div class="welcome-hero">
-      <span class="welcome-mark">{{ icon('airplane-takeoff', 'xl') }}</span>
-      <h2 class="welcome-title" id="welcome-title">{{ tr('Trova il volo giusto, al prezzo giusto.', 'Find the right flight, at the right price.') }}</h2>
-      <p class="welcome-lead">{{ tr('Confronta tutte le compagnie, da più aeroporti insieme. Hai date flessibili? Troviamo noi i giorni più convenienti.', 'Compare every airline, from several airports at once. Flexible dates? We find the cheapest days for you.') }}</p>
-    </div>
-    <ul class="ct-list ct-list--inset welcome-points">
-      <li><div class="ct-list-item ct-list-item--has-leading"><span class="ct-list-item__leading">{{ icon('ticket') }}</span><span class="ct-list-item__content"><span class="ct-list-item__title ct-list-item__title--strong">{{ tr('Tutte le compagnie', 'Every airline') }}</span><span class="ct-list-item__subtitle">{{ tr('Low cost e voli di linea nella stessa ricerca.', 'Low-cost and full-service flights in the same search.') }}</span></span></div></li>
-      <li><div class="ct-list-item ct-list-item--has-leading"><span class="ct-list-item__leading">{{ icon('map-pin') }}</span><span class="ct-list-item__content"><span class="ct-list-item__title ct-list-item__title--strong">{{ tr('Più aeroporti insieme', 'Several airports at once') }}</span><span class="ct-list-item__subtitle">{{ tr('Venezia e Treviso? Confrontali in un colpo solo.', 'Venice and Treviso? Compare them in one go.') }}</span></span></div></li>
-      <li><div class="ct-list-item ct-list-item--has-leading"><span class="ct-list-item__leading">{{ icon('calendar-blank') }}</span><span class="ct-list-item__content"><span class="ct-list-item__title ct-list-item__title--strong">{{ tr('Date flessibili', 'Flexible dates') }}</span><span class="ct-list-item__subtitle">{{ tr('Scegli il periodo, troviamo noi i giorni più convenienti.', 'Pick a period, we find the cheapest days.') }}</span></span></div></li>
-    </ul>
+    </form>
   </section>
 
-  <section id="progress-panel" class="ct-card ct-card--elevated progress-card" hidden aria-live="polite">
+  <section class="cw-grid points" id="points" aria-label="{{ tr('Come funziona', 'How it works') }}">
+    <div class="cw-card point"><span class="point__icon">{{ icon('ticket') }}</span><p class="cw-copy"><strong>{{ tr('Tutte le compagnie.', 'Every airline.') }}</strong> {{ tr('Low cost e voli di linea nella stessa ricerca.', 'Low-cost and full-service flights in the same search.') }}</p></div>
+    <div class="cw-card point"><span class="point__icon">{{ icon('map-pin') }}</span><p class="cw-copy"><strong>{{ tr('Più aeroporti insieme.', 'Several airports at once.') }}</strong> {{ tr('Venezia e Treviso? Confrontali in un colpo solo.', 'Venice and Treviso? Compare them in one go.') }}</p></div>
+    <div class="cw-card cw-card--night point" data-theme="dark"><span class="point__icon">{{ icon('calendar-blank') }}</span><p class="cw-copy"><strong>{{ tr('Date flessibili.', 'Flexible dates.') }}</strong> {{ tr('Scegli il periodo, i giorni e le notti: troviamo noi i più convenienti.', 'Pick the period, the days and the nights: we find the cheapest.') }}</p></div>
+  </section>
+
+  <section id="progress-panel" class="cw-card cw-card--raised progress-card" hidden aria-live="polite">
     <div class="progress-top">
       <span class="ct-spinner progress-spinner" aria-hidden="true"></span>
       <div class="progress-titles"><h2 id="status-label" class="progress-title">{{ tr('Stiamo cercando i voli', 'Searching for flights') }}</h2><p id="job-summary" class="progress-summary"></p></div>
-      <div class="progress-actions"><button id="cancel" type="button" class="ct-button ct-button--sm">{{ icon('x') }}{{ tr('Ferma', 'Stop') }}</button><button id="resume" type="button" class="ct-button ct-button--sm" hidden>{{ icon('arrows-clockwise') }}{{ tr('Riprendi', 'Resume') }}</button></div>
+      <div class="progress-actions"><button id="cancel" type="button" class="ct-button ct-button--sm">{{ icon('x', 'sm') }}{{ tr('Ferma', 'Stop') }}</button><button id="resume" type="button" class="ct-button ct-button--sm" hidden>{{ icon('arrows-clockwise', 'sm') }}{{ tr('Riprendi', 'Resume') }}</button></div>
     </div>
     <progress id="progress" class="progress-bar" max="100" value="0" aria-labelledby="status-label"></progress>
     <p id="progress-text" class="progress-text"></p>
@@ -182,29 +172,10 @@
   </section>
 
   <section id="results-panel" class="results" hidden aria-labelledby="results-heading">
-    <header class="results-header">
-      <div class="results-titles"><h2 id="results-heading" class="results-title">{{ tr('Risultati', 'Results') }}</h2><p id="result-note" class="results-note"></p></div>
-      <label class="sort"><span class="sort-label">{{ tr('Ordina per', 'Sort by') }}</span><span class="ct-select"><select id="result-sort"><option value="price">{{ tr('Prezzo più basso', 'Lowest price') }}</option><option value="useful">{{ tr('Più tempo a destinazione', 'Most time at destination') }}</option><option value="duration">{{ tr('Voli più brevi', 'Shortest flights') }}</option><option value="departure">{{ tr('Partenza più vicina', 'Earliest departure') }}</option></select>{{ caret() }}</span></label>
+    <header class="cw-head cw-head--compact">
+      <div class="cw-head__titles"><h1 id="results-heading" class="cw-head__title">{{ tr('Risultati', 'Results') }}</h1><p id="result-note" class="cw-head__sub"></p></div>
+      <div class="cw-head__actions"><a id="export-pdf" class="ct-button ct-button--sm" href="#" download hidden>{{ icon('file-text', 'sm') }}{{ tr('Scarica PDF', 'Download PDF') }}</a></div>
     </header>
-
-    <details id="filters-box" class="filters" open>
-      <summary class="filters-summary">{{ icon('sliders-horizontal') }}<span>{{ tr('Filtra i risultati', 'Filter results') }}</span><span id="filter-count" class="ct-badge" role="status"></span>{{ icon('caret-right') }}</summary>
-      <form id="result-filters" class="result-filters">
-        <div class="filter-fields">
-          <label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Prezzo massimo', 'Maximum price') }}</span><span class="ct-textfield ct-textfield--md"><input id="filter-price" class="ct-textfield__input" type="number" min="0" step="1" placeholder="{{ tr('Qualsiasi', 'Any') }}"><span class="ct-secondary">€</span></span></label>
-          <label class="ct-form-item" id="filter-hours-field"><span class="ct-form-item__label">{{ tr('Tempo a destinazione', 'Time at destination') }}</span><span class="ct-select ct-select--block"><select id="filter-hours"><option value="">{{ tr('Qualsiasi', 'Any') }}</option><option value="24">{{ tr('Almeno 24 ore', 'At least 24 hours') }}</option><option value="36">{{ tr('Almeno 36 ore', 'At least 36 hours') }}</option><option value="48">{{ tr('Almeno 48 ore', 'At least 48 hours') }}</option><option value="60">{{ tr('Almeno 60 ore', 'At least 60 hours') }}</option></select>{{ caret() }}</span></label>
-          <label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Partenza da', 'Departing from') }}</span><span class="ct-select ct-select--block"><select id="filter-origin"><option value="">{{ tr('Tutti gli aeroporti', 'All airports') }}</option></select>{{ caret() }}</span></label>
-          <label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Destinazione', 'Destination') }}</span><span class="ct-select ct-select--block"><select id="filter-destination"><option value="">{{ tr('Tutte', 'All') }}</option></select>{{ caret() }}</span></label>
-          <label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Compagnia', 'Airline') }}</span><span class="ct-select ct-select--block"><select id="filter-airline"><option value="">{{ tr('Tutte', 'All') }}</option></select>{{ caret() }}</span></label>
-          <label class="ct-form-item" id="filter-home-field"><span class="ct-form-item__label">{{ tr('Rientro entro le', 'Home by') }}</span><input id="filter-home" class="ct-time-input" type="time"></label>
-        </div>
-        <div class="filters-footer">
-          <details class="excluded-destinations"><summary>{{ icon('eye-slash', 'sm') }}<span>{{ tr('Escludi destinazioni', 'Exclude destinations') }}</span> <span id="excluded-count" class="ct-secondary"></span>{{ icon('caret-down', 'sm') }}</summary><div id="excluded-options" class="exclude-options"></div></details>
-          <button type="reset" class="ct-button ct-button--plain ct-button--sm">{{ tr('Azzera filtri', 'Reset filters') }}</button>
-        </div>
-        <p id="filter-error" class="ct-callout ct-callout--danger" role="alert" hidden></p>
-      </form>
-    </details>
 
     <section id="recommendations-panel" class="highlights" aria-labelledby="recommendations-title" hidden>
       <h3 id="recommendations-title" class="ct-visually-hidden">{{ tr('In evidenza', 'Highlights') }}</h3><span id="recommendation-scope" hidden></span>
@@ -214,15 +185,45 @@
 
     <details id="calendar-panel" class="calendar-panel" hidden><summary>{{ icon('calendar-blank') }}<span>{{ tr('Prezzi per data', 'Prices by date') }}</span>{{ icon('caret-right') }}</summary><div id="calendar" class="calendar-prices"></div></details>
 
-    <div class="result-view-bar">
-      <div class="view-switch" role="group" aria-label="{{ tr('Visualizza risultati', 'Show results') }}"><button id="view-destinations" class="ct-chip" type="button" aria-pressed="true">{{ icon('squares-four') }}{{ tr('Per destinazione', 'By destination') }}</button><button id="view-trips" class="ct-chip" type="button" aria-pressed="false">{{ icon('list') }}{{ tr('Tutti i voli', 'All flights') }}</button></div>
-      <button id="back-destinations" class="ct-button ct-button--plain ct-button--sm" type="button" hidden>{{ icon('caret-left') }}{{ tr('Tutte le destinazioni', 'All destinations') }}</button>
-      <a id="export-pdf" class="ct-button ct-button--sm export-pdf" href="#" download hidden>{{ icon('file-text') }}{{ tr('Scarica PDF', 'Download PDF') }}</a>
+    <div class="cw-results">
+      <aside id="filters-box" class="cw-filters cw-drawer result-filters-box" aria-labelledby="filters-title">
+        <div class="cw-drawer__head"><h2>{{ tr('Filtri', 'Filters') }}</h2><button class="ct-icon-button ct-icon-button--sm" type="button" aria-label="{{ tr('Chiudi i filtri', 'Close filters') }}" data-cw-drawer-close>{{ icon('x') }}</button></div>
+        <h2 class="filters-title" id="filters-title">{{ tr('Filtra i risultati', 'Filter results') }}</h2>
+        <form id="result-filters" class="result-filters">
+          <div class="cw-filters__group">
+            <label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Prezzo massimo', 'Maximum price') }}</span><span class="ct-textfield ct-textfield--md"><input id="filter-price" class="ct-textfield__input" type="number" min="0" step="1" placeholder="{{ tr('Qualsiasi', 'Any') }}"><span class="ct-secondary">€</span></span></label>
+            <label class="ct-form-item" id="filter-hours-field"><span class="ct-form-item__label">{{ tr('Tempo a destinazione', 'Time at destination') }}</span><span class="ct-select ct-select--block"><select id="filter-hours"><option value="">{{ tr('Qualsiasi', 'Any') }}</option><option value="24">{{ tr('Almeno 24 ore', 'At least 24 hours') }}</option><option value="36">{{ tr('Almeno 36 ore', 'At least 36 hours') }}</option><option value="48">{{ tr('Almeno 48 ore', 'At least 48 hours') }}</option><option value="60">{{ tr('Almeno 60 ore', 'At least 60 hours') }}</option></select>{{ caret() }}</span></label>
+            <label class="ct-form-item" id="filter-home-field"><span class="ct-form-item__label">{{ tr('Rientro entro le', 'Home by') }}</span><input id="filter-home" class="ct-time-input" type="time"></label>
+          </div>
+          <div class="cw-filters__group">
+            <label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Partenza da', 'Departing from') }}</span><span class="ct-select ct-select--block"><select id="filter-origin"><option value="">{{ tr('Tutti gli aeroporti', 'All airports') }}</option></select>{{ caret() }}</span></label>
+            <label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Destinazione', 'Destination') }}</span><span class="ct-select ct-select--block"><select id="filter-destination"><option value="">{{ tr('Tutte', 'All') }}</option></select>{{ caret() }}</span></label>
+            <label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Compagnia', 'Airline') }}</span><span class="ct-select ct-select--block"><select id="filter-airline"><option value="">{{ tr('Tutte', 'All') }}</option></select>{{ caret() }}</span></label>
+          </div>
+          <div class="cw-filters__group">
+            <details class="excluded-destinations"><summary>{{ icon('eye-slash', 'sm') }}<span>{{ tr('Escludi destinazioni', 'Exclude destinations') }}</span> <span id="excluded-count" class="ct-secondary"></span>{{ icon('caret-down', 'sm') }}</summary><div id="excluded-options" class="exclude-options"></div></details>
+            <button type="reset" class="ct-button ct-button--plain ct-button--sm reset-filters">{{ tr('Azzera filtri', 'Reset filters') }}</button>
+          </div>
+          <p id="filter-error" class="ct-callout ct-callout--danger" role="alert" hidden></p>
+        </form>
+        <button class="ct-button cw-button-ink ct-button--block cw-filters__apply" type="button" data-cw-drawer-close>{{ tr('Mostra i risultati', 'Show results') }}</button>
+      </aside><div class="cw-drawer__scrim"></div>
+
+      <div class="cw-block result-column">
+        <div class="cw-toolbar">
+          <button class="ct-button ct-button--sm" type="button" data-cw-drawer-open="filters-box">{{ icon('sliders-horizontal', 'sm') }}{{ tr('Filtri', 'Filters') }}</button>
+          <div class="view-switch" role="group" aria-label="{{ tr('Visualizza risultati', 'Show results') }}"><button id="view-destinations" class="ct-chip" type="button" aria-pressed="true">{{ icon('squares-four') }}{{ tr('Per destinazione', 'By destination') }}</button><button id="view-trips" class="ct-chip" type="button" aria-pressed="false">{{ icon('list') }}{{ tr('Tutti i voli', 'All flights') }}</button></div>
+          <button id="back-destinations" class="ct-button ct-button--plain ct-button--sm" type="button" hidden>{{ icon('caret-left', 'sm') }}{{ tr('Tutte le destinazioni', 'All destinations') }}</button>
+          <span class="cw-toolbar__spacer"></span>
+          <span id="filter-count" class="ct-badge" role="status"></span>
+          <label class="ct-select sort"><span class="ct-visually-hidden">{{ tr('Ordina per', 'Sort by') }}</span><select id="result-sort"><option value="price">{{ tr('Prezzo più basso', 'Lowest price') }}</option><option value="useful">{{ tr('Più tempo a destinazione', 'Most time at destination') }}</option><option value="duration">{{ tr('Voli più brevi', 'Shortest flights') }}</option><option value="departure">{{ tr('Partenza più vicina', 'Earliest departure') }}</option></select>{{ caret() }}</label>
+        </div>
+        <p id="result-feedback" class="result-feedback" role="status"></p>
+        <div id="destination-groups" class="destination-grid"></div>
+        <div id="results" class="cw-result-list trip-list"></div>
+        <nav class="cw-pagination pagination" id="result-pagination" aria-label="{{ tr('Pagine dei risultati', 'Result pages') }}"><span id="page-label" class="page-label"></span><div class="cw-pagination__pages"><button id="prev-page" type="button" aria-label="{{ tr('Precedenti', 'Previous') }}">{{ icon('caret-left', 'sm') }}</button><button id="next-page" type="button" aria-label="{{ tr('Successivi', 'Next') }}">{{ icon('caret-right', 'sm') }}</button></div></nav>
+      </div>
     </div>
-    <p id="result-feedback" class="result-feedback" role="status"></p>
-    <div id="destination-groups" class="destination-grid"></div>
-    <div id="results" class="trip-list"></div>
-    <nav class="pagination" id="result-pagination" aria-label="{{ tr('Pagine dei risultati', 'Result pages') }}"><button id="prev-page" class="ct-button ct-button--sm" type="button">{{ icon('caret-left') }}{{ tr('Precedenti', 'Previous') }}</button><span id="page-label" class="page-label"></span><button id="next-page" class="ct-button ct-button--sm" type="button">{{ tr('Successivi', 'Next') }}{{ icon('caret-right') }}</button></nav>
   </section>
 
   <footer class="legal"><p>{{ icon('info', 'sm') }}<span>{{ tr('Flight Finder confronta i prezzi pubblicati su Google Flights. Prezzi e disponibilità possono cambiare: verifica sempre le condizioni sul sito del venditore prima di prenotare.', 'Flight Finder compares the prices published on Google Flights. Prices and availability may change: always check the conditions on the seller’s site before booking.') }}</span></p></footer>
