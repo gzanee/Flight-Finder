@@ -32,7 +32,8 @@
 
 <main class="cw-main portal">
   <section class="intro" id="features" aria-labelledby="intro-title">
-    <h1 class="cw-headline cw-headline--3 intro-title" id="intro-title">{{ tr('Trova il volo giusto, al prezzo giusto.', 'Find the right flight, at the right price.') }}</h1>
+    <p class="cw-eyebrow intro-eyebrow">{{ icon('airplane-tilt-fill', 'sm') }}{{ tr('Voli da più aeroporti, date flessibili', 'Flights from several airports, flexible dates') }}</p>
+    <h1 class="cw-headline cw-headline--2 intro-title" id="intro-title">{{ tr('Trova il volo giusto,', 'Find the right flight,') }} <span class="intro-title__accent">{{ tr('al prezzo giusto.', 'at the right price.') }}</span></h1>
     <p class="cw-lead intro-lead">{{ tr('Confronta tutte le compagnie, da più aeroporti insieme. Hai date flessibili? Troviamo noi i giorni più convenienti.', 'Compare every airline, from several airports at once. Flexible dates? We find the cheapest days for you.') }}</p>
   </section>
 
@@ -154,9 +155,9 @@
   </section>
 
   <section class="cw-grid points" id="points" aria-label="{{ tr('Come funziona', 'How it works') }}">
-    <div class="cw-card point"><span class="point__icon">{{ icon('ticket') }}</span><p class="cw-copy"><strong>{{ tr('Tutte le compagnie.', 'Every airline.') }}</strong> {{ tr('Low cost e voli di linea nella stessa ricerca.', 'Low-cost and full-service flights in the same search.') }}</p></div>
-    <div class="cw-card point"><span class="point__icon">{{ icon('map-pin') }}</span><p class="cw-copy"><strong>{{ tr('Più aeroporti insieme.', 'Several airports at once.') }}</strong> {{ tr('Venezia e Treviso? Confrontali in un colpo solo.', 'Venice and Treviso? Compare them in one go.') }}</p></div>
-    <div class="cw-card cw-card--night point" data-theme="dark"><span class="point__icon">{{ icon('calendar-blank') }}</span><p class="cw-copy"><strong>{{ tr('Date flessibili.', 'Flexible dates.') }}</strong> {{ tr('Scegli il periodo, i giorni e le notti: troviamo noi i più convenienti.', 'Pick the period, the days and the nights: we find the cheapest.') }}</p></div>
+    <div class="cw-card point"><span class="point__icon">{{ icon('ticket') }}</span><div class="point__text"><h2 class="point__title">{{ tr('Tutte le compagnie', 'Every airline') }}</h2><p class="point__body">{{ tr('Low cost e voli di linea nella stessa ricerca.', 'Low-cost and full-service flights in the same search.') }}</p></div></div>
+    <div class="cw-card point"><span class="point__icon">{{ icon('map-pin') }}</span><div class="point__text"><h2 class="point__title">{{ tr('Più aeroporti insieme', 'Several airports at once') }}</h2><p class="point__body">{{ tr('Venezia e Treviso? Confrontali in un colpo solo.', 'Venice and Treviso? Compare them in one go.') }}</p></div></div>
+    <div class="cw-card point"><span class="point__icon">{{ icon('calendar-blank') }}</span><div class="point__text"><h2 class="point__title">{{ tr('Date flessibili', 'Flexible dates') }}</h2><p class="point__body">{{ tr('Scegli il periodo, i giorni e le notti: troviamo noi i più convenienti.', 'Pick the period, the days and the nights: we find the cheapest.') }}</p></div></div>
   </section>
 
   <section id="progress-panel" class="cw-card cw-card--raised progress-card" hidden aria-live="polite">
@@ -183,7 +184,7 @@
       <details id="recommendation-method" class="recommendation-method"><summary>{{ icon('info', 'sm') }}<span>{{ tr('Come scegliamo il miglior compromesso', 'How we pick the best trade-off') }}</span></summary><p>{{ tr('Cerchiamo più tempo a destinazione rispetto al più economico, spendendo al massimo 20 € in più (o il 50% del prezzo, se maggiore) e non oltre 3 € per ogni ora guadagnata. Tra queste alternative scegliamo quella col costo per ora più basso.', 'We look for more time at the destination than the cheapest trip, spending at most €20 more (or 50% of its price, if higher) and no more than €3 for each extra hour. Among these alternatives we pick the lowest cost per hour.') }}</p></details>
     </section>
 
-    <details id="calendar-panel" class="calendar-panel" hidden><summary>{{ icon('calendar-blank') }}<span>{{ tr('Prezzi per data', 'Prices by date') }}</span>{{ icon('caret-right') }}</summary><div id="calendar" class="calendar-prices"></div></details>
+    <details id="calendar-panel" class="calendar-panel" hidden><summary><span class="calendar-panel__icon">{{ icon('calendar-blank') }}</span><span class="calendar-panel__titles"><span class="calendar-panel__title">{{ tr('Calendario prezzi', 'Price calendar') }}</span><span id="calendar-hint" class="calendar-panel__hint"></span></span><span class="calendar-panel__action"><span class="when-closed">{{ tr('Mostra', 'Show') }}</span><span class="when-open">{{ tr('Nascondi', 'Hide') }}</span>{{ icon('caret-down', 'sm') }}</span></summary><div id="calendar" class="calendar-prices"></div></details>
 
     <div class="cw-results">
       <aside id="filters-box" class="cw-filters cw-drawer result-filters-box" aria-labelledby="filters-title">
@@ -215,6 +216,7 @@
           <div class="view-switch" role="group" aria-label="{{ tr('Visualizza risultati', 'Show results') }}"><button id="view-destinations" class="ct-chip" type="button" aria-pressed="true">{{ icon('squares-four') }}{{ tr('Per destinazione', 'By destination') }}</button><button id="view-trips" class="ct-chip" type="button" aria-pressed="false">{{ icon('list') }}{{ tr('Tutti i voli', 'All flights') }}</button></div>
           <button id="back-destinations" class="ct-button ct-button--plain ct-button--sm" type="button" hidden>{{ icon('caret-left', 'sm') }}{{ tr('Tutte le destinazioni', 'All destinations') }}</button>
           <span class="cw-toolbar__spacer"></span>
+          <button id="density" class="ct-chip density-switch" type="button" aria-pressed="false" hidden>{{ tr('Vista compatta', 'Compact view') }}</button>
           <span id="filter-count" class="ct-badge" role="status"></span>
           <label class="ct-select sort"><span class="ct-visually-hidden">{{ tr('Ordina per', 'Sort by') }}</span><select id="result-sort"><option value="price">{{ tr('Prezzo più basso', 'Lowest price') }}</option><option value="useful">{{ tr('Più tempo a destinazione', 'Most time at destination') }}</option><option value="duration">{{ tr('Voli più brevi', 'Shortest flights') }}</option><option value="departure">{{ tr('Partenza più vicina', 'Earliest departure') }}</option></select>{{ caret() }}</label>
         </div>

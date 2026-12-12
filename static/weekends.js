@@ -419,6 +419,10 @@ async function poll() {
     $('result-note').textContent = `${job.status === 'complete' ? '' : tr('I risultati si aggiornano mentre cerchiamo. ','Results update while we search. ')}${tr(`Prezzi totali per ${travelers}, orari locali.`,`Total prices for ${travelers}, local times.`)}`;
     $('calendar-panel').hidden = !(job.calendar?.length > 1);
     $('calendar').innerHTML = renderCalendar(job.calendar || []);
+    const calendar = job.calendar || [];
+    $('calendar-hint').textContent = calendar.length ? tr(
+      `Da ${money(Math.min(...calendar.map(x => x.price)))} · ${countLabel(new Set(calendar.map(x => x.date.slice(0,10))).size,'giorno di partenza','giorni di partenza')}`,
+      `From ${money(Math.min(...calendar.map(x => x.price)))} · ${countLabel(new Set(calendar.map(x => x.date.slice(0,10))).size,'departure day','departure days')}`) : '';
     const version = `${job.updated_at}|${query}|${resultView}|${job.results.map(x=>x.needs_recheck).join(',')}`;
     if (rendering !== version) {
       rendering = version;
@@ -519,12 +523,26 @@ $('result-filters').oninput = () => {
 };
 
 // Highlights
-const recommendationIcons = {cheapest:'receipt', longest:'timer', balanced:'gauge'};
+// Highlights: each card leads with the number it is about (price, stay, gain).
+const recommendationIcons = {cheapest:'receipt-fill', longest:'timer-fill', balanced:'sparkle-fill'};
 function recommendationCard(title, trip, explanation, kind) {
-  const label = `<span class="recommendation-label">${icon(recommendationIcons[kind],'sm')}${title}</span>`;
-  if (!trip) return `<div class="recommendation cw-card unavailable">${label}<p class="recommendation-reason">${explanation}</p></div>`;
-  const timeText = trip.useful_minutes != null ? `<span class="recommendation-time">${icon('clock','xs')}${duration(trip.useful_minutes)} ${trip.destination_airport_change ? tr('tra i voli','between flights') : tr('a destinazione','at destination')}</span>` : '';
-  return `<button type="button" class="recommendation cw-card cw-card--raised ${kind}" data-trip="${escapeHTML(trip.id)}">${label}<span class="recommendation-city">${flag(trip.destination)}${escapeHTML(airportInfo(trip.destination).city)}</span><span class="recommendation-price">${money(trip.price)}</span><span class="recommendation-dates">${shortDay(trip.date)}${trip.return_date ? ' – '+shortDay(trip.return_date) : ''} · ${tr('da','from')} ${escapeHTML(airportInfo(trip.origin).city)}</span>${timeText}<span class="recommendation-reason">${explanation}</span></button>`;
+  const label = `<span class="reco__head"><span class="reco__icon">${icon(recommendationIcons[kind],'sm')}</span><span class="reco__kind">${title}</span></span>`;
+  if (!trip) return `<div class="recommendation reco reco--${kind} unavailable">${label}<p class="reco__reason">${explanation}</p></div>`;
+  const here = trip.destination_airport_change ? tr('tra i voli','between flights') : tr('a destinazione','at destination');
+  const stay = trip.useful_minutes != null ? duration(trip.useful_minutes) : '';
+  const hero = {
+    cheapest: `<strong class="reco__value">${money(trip.price)}</strong><span class="reco__unit">${trip.return_date ? tr('andata e ritorno','return') : tr('solo andata','one way')}</span>`,
+    longest: `<strong class="reco__value">${stay}</strong><span class="reco__unit">${here}</span>`,
+    balanced: trip.extra_minutes != null
+      ? `<strong class="reco__value">+${duration(trip.extra_minutes)}</strong><span class="reco__unit">${tr(`${here} per ${money(trip.extra_price)} in più`,`${here} for ${money(trip.extra_price)} more`)}</span>`
+      : `<strong class="reco__value">${money(trip.price)}</strong>`,
+  }[kind];
+  const facts = [
+    kind === 'cheapest' ? '' : `<span>${money(trip.price)}</span>`,
+    kind === 'longest' || !stay ? '' : `<span>${icon('clock','xs')}${stay} ${here}</span>`,
+    kind === 'balanced' && trip.extra_minutes ? `<span>${tr(`${money(trip.extra_price / (trip.extra_minutes / 60))} per ora in più`,`${money(trip.extra_price / (trip.extra_minutes / 60))} per extra hour`)}</span>` : '',
+  ].filter(Boolean).join('');
+  return `<button type="button" class="recommendation reco reco--${kind}" data-trip="${escapeHTML(trip.id)}">${label}<span class="reco__hero">${hero}</span><span class="reco__place">${flag(trip.destination)}<strong>${escapeHTML(airportInfo(trip.destination).city)}</strong></span><span class="reco__dates">${shortDay(trip.date)}${trip.return_date ? ' – '+shortDay(trip.return_date) : ''} · ${tr('da','from')} ${escapeHTML(airportInfo(trip.origin).city)}</span>${facts ? `<span class="reco__facts">${facts}</span>` : ''}<span class="reco__reason">${explanation}</span></button>`;
 }
 function renderRecommendations(job) {
   const r = job.recommendations, round = job.request.trip_type !== 'one_way';
@@ -533,7 +551,7 @@ function renderRecommendations(job) {
   $('recommendations').innerHTML = recommendationCard(tr('Il più economico','The cheapest'),r.cheapest,tr('Il prezzo più basso trovato.','The lowest price found.'),'cheapest') +
     (round ? recommendationCard(tr('Più tempo a destinazione','Most time at destination'),r.longest,r.longest?.id === r.cheapest?.id ? tr('Ed è anche il più economico.','And it is also the cheapest.') : r.longest ? tr('Il soggiorno più lungo.','The longest stay.') : tr('Nessun confronto possibile.','No comparison possible.'),'longest') +
     recommendationCard(tr('Il miglior compromesso','The best trade-off'),r.balanced,r.balanced
-      ? tr(`${money(r.balanced.extra_price)} in più, ${duration(r.balanced.extra_minutes)} in più sul posto.`,`${money(r.balanced.extra_price)} more, ${duration(r.balanced.extra_minutes)} more there.`)
+      ? tr(`Rispetto al più economico: ${money(r.balanced.extra_price)} in più, ${duration(r.balanced.extra_minutes)} in più sul posto.`,`Compared with the cheapest: ${money(r.balanced.extra_price)} more, ${duration(r.balanced.extra_minutes)} more there.`)
       : tr('Il più economico è già la scelta migliore.','The cheapest is already the best choice.'),'balanced') : '');
   $('recommendations').classList.toggle('single', !round);
 }
@@ -545,6 +563,7 @@ function renderExploration(job) {
   $('back-destinations').hidden = !$('filter-destination').value;
   $('destination-groups').hidden = !grouped;
   $('results').hidden = grouped;
+  $('density').hidden = grouped;
   $('result-pagination').hidden = grouped || !job.has_more && offset === 0;
   const running = ['running','cancelling'].includes(job.status);
   const empty = job.result_count
@@ -563,6 +582,14 @@ function renderExploration(job) {
   $('prev-page').disabled = offset === 0; $('next-page').disabled = !job.has_more;
   $('page-label').textContent = job.filtered_count ? `${offset+1}–${offset+job.results.length} ${tr('di','of')} ${job.filtered_count}` : '';
 }
+// Compact view: one dense row per trip for long lists; the full card stays one click away.
+function setDensity(compact) {
+  $('results').classList.toggle('trip-list--compact', compact);
+  $('density').setAttribute('aria-pressed', String(compact));
+  try { localStorage.setItem('flight-finder-density', compact ? 'compact' : 'cards'); } catch { /* storage optional */ }
+}
+$('density').onclick = () => setDensity($('density').getAttribute('aria-pressed') !== 'true');
+try { setDensity(localStorage.getItem('flight-finder-density') === 'compact'); } catch { /* storage optional */ }
 for (const view of ['destinations','trips']) $('view-'+view).onclick = () => {
   resultView = view; if (resultJob) renderExploration(resultJob);
 };
