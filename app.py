@@ -7,9 +7,10 @@ import os
 import sys
 import threading
 from datetime import date, timedelta
+from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask, g, jsonify, request
+from flask import Flask, g, jsonify, request, send_from_directory
 
 load_dotenv()
 
@@ -22,6 +23,15 @@ logging.basicConfig(
 )
 app = Flask(__name__)
 app.register_blueprint(flexible_api.blueprint)
+
+# The Contrail design system, installed with npm (see package.json): its CSS,
+# scripts, icons and fonts are served from node_modules, never copied.
+CONTRAIL_DIST = Path(__file__).resolve().parent / "node_modules" / "@contrail" / "web" / "dist"
+
+
+@app.route("/contrail/<path:filename>")
+def contrail_asset(filename):
+    return send_from_directory(CONTRAIL_DIST, filename)
 
 
 @app.before_request

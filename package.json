@@ -1,0 +1,8 @@
+{
+  "name": "flight-finder-portal",
+  "private": true,
+  "description": "Front-end dependencies of the Flight Finder portal (Contrail design system).",
+  "dependencies": {
+    "@contrail/web": "npm:@gzanee/contrail-web@^1.2.0"
+  }
+}

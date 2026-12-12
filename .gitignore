@@ -34,3 +34,6 @@ config.local.py
 # Cookie di consenso Google e altri file temporanei
 .cache/
 .pytest_cache/
+
+# Front-end dependencies (Contrail), installed with npm ci
+node_modules/

@@ -22,6 +22,15 @@ if [ ! -x .venv/bin/python ]; then
   .venv/bin/pip install -q -r requirements.txt || { echo "Installazione fallita"; read -r; exit 1; }
 fi
 
+# Design system Contrail (pacchetto privato su GitHub Packages): il token
+# arriva dal login della GitHub CLI solo per questo comando, mai in un file.
+if [ ! -f node_modules/@contrail/web/dist/contrail.css ]; then
+  echo "Installo il design system Contrail (solo la prima volta)..."
+  command -v npm >/dev/null || { echo "npm non trovato: installa Node.js"; read -r; exit 1; }
+  TOKEN="$(gh auth token 2>/dev/null)" || { echo "Accedi prima con: gh auth login"; read -r; exit 1; }
+  NODE_AUTH_TOKEN="$TOKEN" npm ci --no-audit --no-fund || { echo "Installazione di Contrail fallita"; read -r; exit 1; }
+fi
+
 # Apri il browser appena il server risponde.
 (
   for _ in $(seq 1 60); do

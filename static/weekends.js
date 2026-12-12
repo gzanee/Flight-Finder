@@ -6,6 +6,9 @@ const LOCALE = LANG === 'en' ? 'en-GB' : 'it-IT';
 const tr = (it, en) => LANG === 'en' ? en : it;
 const days = tr(['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'], ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
 const NO_BUDGET = 100000;
+// Contrail design system: icon sprite, segmented thumbs, dialogs and tooltips.
+if (window.Contrail) Contrail.init(document);
+const icon = (name, size = '') => `<svg class="ct-icon${size ? ' ct-icon--' + size : ''}" aria-hidden="true" focusable="false"><use href="#ct-icon-${name}"></use></svg>`;
 let jobId = null, pollTimer = null, offset = 0, rendering = '';
 let restorePending = true, rechecking = false, pollSequence = 0;
 let airportLabels = {};
@@ -70,7 +73,7 @@ function renderCalendar(items) {
       const nights = top.return_date ? nightsBetween(top.date, top.return_date) : null;
       const sub = list.length > 1 ? `${list.length} ${tr('ritorni','returns')}` : nights === null ? tr('solo andata','one way') : nights === 0 ? tr('in giornata','same day') : `${nights} ${nights === 1 ? tr('notte','night') : tr('notti','nights')}`;
       const tip = list.map(x => `${localDay(x.date)}${x.return_date ? ' → '+localDay(x.return_date) : ''}: ${money(x.price)}`).join('\n');
-      cells.push(`<span class="cal-day cal-${tier(top.price)}${isBest ? ' cal-best' : ''}" title="${escapeHTML(tip)}"><b>${day}</b><strong>${money(top.price)}</strong><small>${sub}</small>${isBest ? '<i>top</i>' : ''}</span>`);
+      cells.push(`<span class="cal-day cal-${tier(top.price)}${isBest ? ' cal-best' : ''}" title="${escapeHTML(tip)}"><b>${day}</b><strong>${money(top.price)}</strong><small>${sub}</small>${isBest ? '<span class="ct-badge ct-badge--highlight cal-top">top</span>' : ''}</span>`);
     }
     const title = first.toLocaleDateString(LOCALE, {month:'long', year:'numeric'});
     return `<section class="cal-month"><h4>${title}</h4><div class="cal-grid">${weekdays}${cells.join('')}</div></section>`;
@@ -100,8 +103,8 @@ const selectedAirports = {
 // A whole country is one entry, keyed "@" + ISO code, holding its airports.
 function renderAirports(kind) {
   $(kind+'-chips').innerHTML = [...selectedAirports[kind]].map(([code,name]) => name.codes
-    ? `<button type="button" class="airport-chip" data-code="${escapeHTML(code)}" aria-label="${tr('Rimuovi','Remove')} ${escapeHTML(name.name)}" title="${escapeHTML(name.cities.join(', '))}"><img class="flag" src="/static/flags/${escapeHTML(name.country)}.png" alt="" width="20" height="15">${escapeHTML(name.name)} <b>${name.codes.length} ${tr('aeroporti','airports')}</b><span aria-hidden="true">×</span></button>`
-    : `<button type="button" class="airport-chip" data-code="${escapeHTML(code)}" aria-label="${tr('Rimuovi','Remove')} ${escapeHTML(name)}">${escapeHTML(name)}${name === code ? '' : ` <b>${escapeHTML(code)}</b>`}<span aria-hidden="true">×</span></button>`).join('');
+    ? `<button type="button" class="ct-chip ct-chip--input airport-chip" data-code="${escapeHTML(code)}" aria-label="${tr('Rimuovi','Remove')} ${escapeHTML(name.name)}" title="${escapeHTML(name.cities.join(', '))}"><img class="flag" src="/static/flags/${escapeHTML(name.country)}.png" alt="" width="20" height="15"><strong>${escapeHTML(name.name)}</strong><span class="ct-tag">${name.codes.length} ${tr('aeroporti','airports')}</span>${icon('x-circle')}</button>`
+    : `<button type="button" class="ct-chip ct-chip--input airport-chip" data-code="${escapeHTML(code)}" aria-label="${tr('Rimuovi','Remove')} ${escapeHTML(name)}"><strong>${escapeHTML(name)}</strong>${name === code ? '' : `<span class="ct-tag">${escapeHTML(code)}</span>`}${icon('x-circle')}</button>`).join('');
 }
 const destinationCodes = () => [...new Set([...selectedAirports.destinations].flatMap(([code,name]) => name.codes || [code]))];
 function addCountry(hit) {
@@ -155,7 +158,7 @@ for (const kind of ['origins','destinations']) {
         if (sequence !== current || input.value.trim() !== q) return;
         const chosen = kind === 'destinations' ? new Set(destinationCodes()) : selectedAirports[kind];
         hits = [...countries.filter(c => !selectedAirports[kind].has('@'+c.country)), ...data.airports.filter(a => !chosen.has(a.code))];
-        suggestions.innerHTML = hits.map((a,i) => `<button type="button" role="option" aria-selected="false" id="${kind}-option-${i}" data-index="${i}"><span>${escapeHTML(a.city || a.name)}<small>${a.airports ? (a.linked ? `${tr('Tutto il paese','Whole country')} · ${countLabel(a.airports.length,tr('aeroporto collegato','connected airport'),tr('aeroporti collegati','connected airports'))}` : `${tr('Senza voli diretti','No direct flights')} · ${escapeHTML([...new Set(a.airports.map(x => x.city))].join(', '))}`) : escapeHTML(a.name)}</small></span>${a.airports ? `<img class="flag" src="/static/flags/${escapeHTML(a.country)}.png" alt="" width="20" height="15">` : `<b>${escapeHTML(a.code)}</b>`}</button>`).join('');
+        suggestions.innerHTML = hits.map((a,i) => `<button type="button" class="ct-menu__item suggestion" role="option" aria-selected="false" id="${kind}-option-${i}" data-index="${i}"><span class="suggestion__icon">${icon(a.airports ? 'globe-hemisphere-west' : 'airplane-tilt')}</span><span class="suggestion__text"><span class="suggestion__title">${escapeHTML(a.city || a.name)}</span><small>${a.airports ? (a.linked ? `${tr('Tutto il paese','Whole country')} · ${countLabel(a.airports.length,tr('aeroporto collegato','connected airport'),tr('aeroporti collegati','connected airports'))}` : `${tr('Senza voli diretti','No direct flights')} · ${escapeHTML([...new Set(a.airports.map(x => x.city))].join(', '))}`) : escapeHTML(a.name)}</small></span>${a.airports ? `<img class="flag" src="/static/flags/${escapeHTML(a.country)}.png" alt="" width="20" height="15">` : `<span class="ct-tag">${escapeHTML(a.code)}</span>`}</button>`).join('');
         suggestions.hidden = !hits.length; input.setAttribute('aria-expanded',String(!!hits.length));
       } catch { close(); }
     },200);
@@ -183,21 +186,31 @@ for (const kind of ['origins','destinations']) {
   renderAirports(kind);
 }
 
-// Trip type and date mode as segmented controls over the hidden selects.
+// Trip type and date mode as Contrail segmented controls over the hidden selects.
 function syncSegmented() {
-  document.querySelectorAll('.segmented').forEach(group => {
+  document.querySelectorAll('.ct-segmented[data-target]').forEach(group => {
     const value = $(group.dataset.target).value;
-    group.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.value === value)));
+    const inputs = [...group.querySelectorAll('input')];
+    inputs.forEach(input => { input.checked = input.value === value; });
+    group.style.setProperty('--index', Math.max(0, inputs.findIndex(input => input.checked)));
   });
 }
-document.querySelectorAll('.segmented').forEach(group => group.onclick = event => {
-  const button = event.target.closest('button'); if (!button) return;
-  $(group.dataset.target).value = button.dataset.value;
-  if (group.dataset.target === 'date-mode' && button.dataset.value === 'fixed' && $('end-date').value > addDays($('start-date').value,14)) $('end-date').value = addDays($('start-date').value,3);
+document.querySelectorAll('.ct-segmented[data-target]').forEach(group => group.addEventListener('change', event => {
+  const choice = event.target.value;
+  $(group.dataset.target).value = choice;
+  if (group.dataset.target === 'date-mode' && choice === 'fixed' && $('end-date').value > addDays($('start-date').value,14)) $('end-date').value = addDays($('start-date').value,3);
   updateModes();
+}));
+
+// Steppers (travelers, nights): − and + around the number inputs.
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-step]'); if (!button) return;
+  const input = $(button.dataset.step);
+  input.value = Math.min(Number(input.max), Math.max(Number(input.min), (Number(input.value) || 0) + Number(button.dataset.delta)));
+  input.dispatchEvent(new Event('input', {bubbles: true}));
 });
 
-// Travelers popover
+// Travelers
 function travelersSummary() {
   const n = id => Number($(id).value) || 0;
   const people = [countLabel(n('adults'),tr('adulto','adult'),tr('adulti','adults'))];
@@ -205,17 +218,11 @@ function travelersSummary() {
   if (n('infants')) people.push(countLabel(n('infants'),tr('neonato','infant'),tr('neonati','infants')));
   $('travelers-summary').textContent = `${people.join(', ')} · ${$('seat').selectedOptions[0].textContent}`;
 }
-$('travelers').addEventListener('click', event => {
-  const button = event.target.closest('[data-step]'); if (!button) return;
-  const input = $(button.dataset.step);
-  input.value = Math.min(Number(input.max), Math.max(Number(input.min), (Number(input.value) || 0) + Number(button.dataset.delta)));
-  travelersSummary();
-});
 $('travelers').addEventListener('input', travelersSummary);
-document.addEventListener('click', event => { if (!$('travelers').contains(event.target)) $('travelers').open = false; });
+$('travelers').addEventListener('change', travelersSummary);
 
 for (const [id, selected] of [['departure-days',4],['return-days',6]]) {
-  $(id).innerHTML = days.map((d,i) => `<label><input type="checkbox" value="${i}" ${i === selected ? 'checked' : ''}><span>${d}</span></label>`).join('');
+  $(id).innerHTML = days.map((d,i) => `<label class="ct-chip day-chip"><input type="checkbox" class="ct-visually-hidden" value="${i}" ${i === selected ? 'checked' : ''}>${d}</label>`).join('');
 }
 const today = dateISO(new Date());
 $('start-date').value = addDays(today,1); $('start-date').min = today;
@@ -325,7 +332,7 @@ function values() {
 $('trip-form').onsubmit = async event => {
   event.preventDefault(); error('');
   if (rechecking) return error(tr('Attendi la fine dell’aggiornamento del prezzo.','Wait for the price update to finish.'));
-  $('plan-button').disabled = true; $('plan-button').classList.add('loading');
+  $('plan-button').disabled = true; $('plan-button').setAttribute('aria-busy','true');
   try {
     const body = values();
     await api('/api/search/plan','POST',body);
@@ -335,11 +342,18 @@ $('trip-form').onsubmit = async event => {
     $('result-feedback').textContent = '';
     try { localStorage.setItem('flight-finder-job',jobId); } catch { /* storage optional */ }
     history.replaceState(null,'',`?ricerca=${jobId}`);
+    setSearchOpen(false);
     await poll(); $('progress-panel').scrollIntoView({behavior:'smooth',block:'start'});
   } catch(e) { error(e.message); }
-  finally { $('plan-button').disabled = false; $('plan-button').classList.remove('loading'); }
+  finally { $('plan-button').disabled = false; $('plan-button').removeAttribute('aria-busy'); }
 };
 updateModes(); travelersSummary();
+// Narrow screens: once there are results the form folds into a summary.
+function setSearchOpen(open) {
+  document.body.classList.toggle('search-open', open);
+  $('edit-search').setAttribute('aria-expanded', String(open));
+}
+$('edit-search').onclick = () => setSearchOpen(!document.body.classList.contains('search-open'));
 
 const states = tr(
   {running:'Stiamo cercando i voli migliori…',cancelling:'Ci fermiamo…',cancelled:'Ricerca fermata',blocked:'Ricerca in pausa',interrupted:'Ricerca interrotta',complete:'Ricerca completata'},
@@ -380,6 +394,7 @@ async function poll() {
     const r = job.request;
     const travelers = countLabel(r.adults+r.children+r.infants,tr('viaggiatore','traveler'),tr('viaggiatori','travelers'));
     $('job-summary').textContent = `${r.origins.map(code=>airportInfo(code).city).join(' + ')} → ${r.destinations.length ? r.destinations.map(code=>airportInfo(code).city).join(', ') : tr('ovunque','anywhere')} · ${localDay(r.start_date)}${r.start_date === r.end_date ? '' : ' – '+localDay(r.end_date)} · ${travelers}`;
+    $('search-summary-text').textContent = $('job-summary').textContent;
     $('issues').textContent = job.issues.join(' '); $('issues').hidden = !job.issues.length;
     $('cancel').hidden = !running;
     $('cancel').disabled = job.status === 'cancelling';
@@ -441,7 +456,7 @@ function syncResultFilters(job) {
   const options = $('excluded-options'), version = JSON.stringify(cityOptions(f.destinations));
   if (options.dataset.version !== version) {
     const selected = new Set([...options.querySelectorAll('input:checked')].map(el=>el.value));
-    options.innerHTML = cityOptions(f.destinations).map(([code,name])=>`<label class="check"><input type="checkbox" value="${escapeHTML(code)}" ${selected.has(code) ? 'checked' : ''}>${escapeHTML(name)}</label>`).join('');
+    options.innerHTML = cityOptions(f.destinations).map(([code,name])=>`<label class="ct-choice exclude-option"><input type="checkbox" class="ct-check" value="${escapeHTML(code)}" ${selected.has(code) ? 'checked' : ''}>${escapeHTML(name)}</label>`).join('');
     options.dataset.version = version;
   }
   const round = job.request.trip_type !== 'one_way';
@@ -490,15 +505,17 @@ $('result-filters').oninput = () => {
   clearTimeout(filterTimer); pollSequence++; clearTimeout(pollTimer);
   filterTimer = setTimeout(refreshResults,250);
 };
-const wide = window.matchMedia('(min-width: 1000px)');
+const wide = window.matchMedia('(min-width: 1024px)');
 const syncFiltersBox = () => { $('filters-box').open = wide.matches; };
 wide.addEventListener('change', syncFiltersBox); syncFiltersBox();
 
 // Highlights
+const recommendationIcons = {cheapest:'receipt', longest:'timer', balanced:'gauge'};
 function recommendationCard(title, trip, explanation, kind) {
-  if (!trip) return `<div class="recommendation unavailable"><span class="recommendation-label">${title}</span><p>${explanation}</p></div>`;
-  const timeText = trip.useful_minutes != null ? `<span class="recommendation-time">${duration(trip.useful_minutes)} ${trip.destination_airport_change ? tr('tra i voli','between flights') : tr('a destinazione','at destination')}</span>` : '';
-  return `<button type="button" class="recommendation ${kind}" data-trip="${escapeHTML(trip.id)}"><span class="recommendation-label">${title}</span><span class="recommendation-city">${flag(trip.destination)}${escapeHTML(airportInfo(trip.destination).city)}</span><span class="recommendation-price">${money(trip.price)}</span><span class="recommendation-dates">${shortDay(trip.date)}${trip.return_date ? ' – '+shortDay(trip.return_date) : ''} · ${tr('da','from')} ${escapeHTML(airportInfo(trip.origin).city)}</span>${timeText}<span class="recommendation-reason">${explanation}</span></button>`;
+  const label = `<span class="recommendation-label">${icon(recommendationIcons[kind],'sm')}${title}</span>`;
+  if (!trip) return `<div class="recommendation ct-card ct-card--outlined unavailable">${label}<p class="recommendation-reason">${explanation}</p></div>`;
+  const timeText = trip.useful_minutes != null ? `<span class="recommendation-time">${icon('clock','xs')}${duration(trip.useful_minutes)} ${trip.destination_airport_change ? tr('tra i voli','between flights') : tr('a destinazione','at destination')}</span>` : '';
+  return `<button type="button" class="recommendation ct-card ct-card--outlined ct-card--interactive ${kind}" data-trip="${escapeHTML(trip.id)}">${label}<span class="recommendation-city">${flag(trip.destination)}${escapeHTML(airportInfo(trip.destination).city)}</span><span class="recommendation-price">${money(trip.price)}</span><span class="recommendation-dates">${shortDay(trip.date)}${trip.return_date ? ' – '+shortDay(trip.return_date) : ''} · ${tr('da','from')} ${escapeHTML(airportInfo(trip.origin).city)}</span>${timeText}<span class="recommendation-reason">${explanation}</span></button>`;
 }
 function renderRecommendations(job) {
   const r = job.recommendations, round = job.request.trip_type !== 'one_way';
@@ -522,16 +539,16 @@ function renderExploration(job) {
   $('result-pagination').hidden = grouped || !job.has_more && offset === 0;
   const running = ['running','cancelling'].includes(job.status);
   const empty = job.result_count
-    ? `<div class="empty-results"><h3>${tr('Nessun viaggio con questi filtri','No trips match these filters')}</h3><p>${tr('Prova ad alzare il prezzo massimo o ad azzerare i filtri.','Try raising the maximum price or resetting the filters.')}</p><button type="button" data-reset-results>${tr('Azzera filtri','Reset filters')}</button></div>`
+    ? `<div class="ct-empty ct-empty--hero empty-results">${icon('funnel','xl').replace('ct-icon ','ct-icon ct-empty__illustration ')}<h3 class="ct-empty__title">${tr('Nessun viaggio con questi filtri','No trips match these filters')}</h3><p class="ct-empty__body">${tr('Prova ad alzare il prezzo massimo o ad azzerare i filtri.','Try raising the maximum price or resetting the filters.')}</p><div class="ct-empty__actions"><button type="button" class="ct-button" data-reset-results>${tr('Azzera filtri','Reset filters')}</button></div></div>`
     : running
-      ? `<div class="empty-results searching"><span class="spinner" aria-hidden="true"></span><h3>${tr('Stiamo cercando…','Searching…')}</h3><p>${tr('I primi voli compaiono qui appena li troviamo.','The first flights show up here as soon as we find them.')}</p></div>`
-      : `<div class="empty-results"><h3>${tr('Nessun volo trovato','No flights found')}</h3><p>${tr('Prova altre date, aggiungi aeroporti vicini, accetta uno scalo o alza il budget.','Try other dates, add nearby airports, accept a stop or raise the budget.')}</p></div>`;
+      ? `<div class="ct-empty ct-empty--hero empty-results searching"><span class="ct-spinner ct-spinner--lg ct-empty__illustration" aria-hidden="true"></span><h3 class="ct-empty__title">${tr('Stiamo cercando…','Searching…')}</h3><p class="ct-empty__body">${tr('I primi voli compaiono qui appena li troviamo.','The first flights show up here as soon as we find them.')}</p></div>`
+      : `<div class="ct-empty ct-empty--hero empty-results">${icon('airplane-tilt','xl').replace('ct-icon ','ct-icon ct-empty__illustration ')}<h3 class="ct-empty__title">${tr('Nessun volo trovato','No flights found')}</h3><p class="ct-empty__body">${tr('Prova altre date, aggiungi aeroporti vicini, accetta uno scalo o alza il budget.','Try other dates, add nearby airports, accept a stop or raise the budget.')}</p></div>`;
   // Filter on every airport of the city in the full pool, not only those left by the filters.
   const cityValues = new Map(cityOptions(job.facets.destinations).map(([value]) => [airportInfo(value.split(',')[0]).city, value]));
   $('destination-groups').innerHTML = job.groups.length ? job.groups.map(group => {
     const t = group.featured, codes = group.destinations;
     const airports = codes.length === 1 ? airportInfo(codes[0]).name : `${codes.length} ${tr('aeroporti','airports')} · ${codes.join(', ')}`;
-    return `<button type="button" class="destination-card" data-destination="${escapeHTML(cityValues.get(group.city) || group.destination)}"><span class="destination-name"><strong>${flag(codes[0])}${escapeHTML(group.city)}</strong><small>${escapeHTML(airports)}</small></span><span class="destination-price"><small>${tr('da','from')}</small>${money(group.cheapest.price)}</span><span class="destination-best">${shortDay(t.date)}${t.return_date ? ' – '+shortDay(t.return_date) : ''} · ${tr('da','from')} ${escapeHTML(airportInfo(t.origin).city)}</span><span class="destination-more">${countLabel(group.count,tr('opzione','option'),tr('opzioni','options'))} →</span></button>`;
+    return `<button type="button" class="destination-card ct-card ct-card--outlined ct-card--interactive" data-destination="${escapeHTML(cityValues.get(group.city) || group.destination)}"><span class="destination-name"><strong>${flag(codes[0])}${escapeHTML(group.city)}</strong><small>${escapeHTML(airports)}</small></span><span class="destination-price"><small>${tr('da','from')}</small>${money(group.cheapest.price)}</span><span class="destination-best">${icon('calendar-blank','xs')}${shortDay(t.date)}${t.return_date ? ' – '+shortDay(t.return_date) : ''} · ${tr('da','from')} ${escapeHTML(airportInfo(t.origin).city)}</span><span class="destination-more">${countLabel(group.count,tr('opzione','option'),tr('opzioni','options'))}${icon('caret-right','xs')}</span></button>`;
   }).join('') : empty;
   $('results').innerHTML = job.results.length ? job.results.map(card).join('') : empty;
   $('prev-page').disabled = offset === 0; $('next-page').disabled = !job.has_more;
@@ -558,7 +575,7 @@ $('results-panel').addEventListener('click',event=>{
 function airlineLogo(segment) {
   const code = segment.airline_code, name = segment.airline_name || code;
   const image = /^[A-Z0-9]{2}$/.test(code) ? `<img class="airline-logo" src="https://www.gstatic.com/flights/airline_logos/70px/${encodeURIComponent(code)}.png" alt="" width="32" height="32" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : '';
-  return `<span class="airline-mark" title="${escapeHTML(name)}"><span class="airline-initial" aria-hidden="true">${escapeHTML(name.slice(0,1))}</span>${image}</span>`;
+  return `<span class="ct-avatar ct-avatar--sm airline-mark" title="${escapeHTML(name)}"><span class="airline-initial" aria-hidden="true">${escapeHTML(name.slice(0,1))}</span>${image}</span>`;
 }
 function leg(quote, title) {
   const first = quote.segments[0], last = quote.segments.at(-1), stops = quote.segments.length-1;
@@ -572,10 +589,10 @@ function leg(quote, title) {
       <div class="leg-label">${title} · ${shortDay(first.departure)}</div>
       <div class="leg-times">
         <div class="leg-point"><strong>${localTime(first.departure)}</strong><span title="${escapeHTML(airportInfo(first.from_code).name)}">${escapeHTML(first.from_code)}</span></div>
-        <div class="leg-line"><span>${duration(quote.duration_min)}</span><i aria-hidden="true"></i><span class="${stops ? 'stops' : 'nonstop'}">${stops ? countLabel(stops,tr('scalo','stop'),tr('scali','stops')) + (via ? ' · ' + escapeHTML(via) : '') : tr('Diretto','Direct')}</span></div>
-        <div class="leg-point"><strong>${localTime(last.arrival)}${nextDay ? '<sup>+1</sup>' : ''}</strong><span title="${escapeHTML(airportInfo(last.to_code).name)}">${escapeHTML(last.to_code)}</span></div>
+        <div class="leg-line"><span>${duration(quote.duration_min)}</span><i aria-hidden="true"></i><span class="${stops ? 'stops' : 'nonstop ct-success'}">${stops ? countLabel(stops,tr('scalo','stop'),tr('scali','stops')) + (via ? ' · ' + escapeHTML(via) : '') : tr('Diretto','Direct')}</span></div>
+        <div class="leg-point leg-point--end"><strong>${localTime(last.arrival)}${nextDay ? '<sup>+1</sup>' : ''}</strong><span title="${escapeHTML(airportInfo(last.to_code).name)}">${escapeHTML(last.to_code)}</span></div>
       </div>
-      <div class="leg-meta">${escapeHTML(airlines)} · ${escapeHTML(numbers)}${stops && quote.self_transfer === true ? ` · <b>${tr('cambio volo a carico tuo','self-transfer')}</b>` : ''}</div>
+      <div class="leg-meta">${escapeHTML(airlines)} · ${escapeHTML(numbers)}${stops && quote.self_transfer === true ? ` · <b class="ct-warning">${tr('cambio volo a carico tuo','self-transfer')}</b>` : ''}</div>
     </div>
   </div>`;
 }
@@ -591,23 +608,23 @@ function card(pair) {
   // A cheaper single return ticket with this outbound: a hint, its return may differ.
   const single = pair.round_trip_from;
   const tags = [
-    round ? `<span class="tag stay">${duration(pair.useful_minutes)} ${dest === away ? tr('a destinazione','at destination') : tr('tra i voli','between flights')}</span>` : '',
-    round ? `<span class="tag">${tr('2 biglietti separati','2 separate tickets')}</span>` : '',
-    {cabin:`<span class="tag">${tr('Trolley incluso','Cabin bag included')}</span>`,checked:`<span class="tag">${tr('Valigia inclusa','Checked bag included')}</span>`}[outbound.baggage] || '',
+    round ? `<span class="trip-fact stay">${icon('timer','sm')}${duration(pair.useful_minutes)} ${dest === away ? tr('a destinazione','at destination') : tr('tra i voli','between flights')}</span>` : '',
+    round ? `<span class="trip-fact">${icon('ticket','sm')}${tr('2 biglietti separati','2 separate tickets')}</span>` : '',
+    {cabin:`<span class="trip-fact">${icon('suitcase','sm')}${tr('Trolley incluso','Cabin bag included')}</span>`,checked:`<span class="trip-fact">${icon('suitcase','sm')}${tr('Valigia inclusa','Checked bag included')}</span>`}[outbound.baggage] || '',
   ].join('');
-  return `<article class="trip" data-id="${escapeHTML(pair.id)}">
+  return `<article class="trip ct-card ct-card--outlined" data-id="${escapeHTML(pair.id)}">
     <div class="trip-main">
-      <div class="trip-head"><h3>${escapeHTML(airportInfo(origin).city)} → ${flag(dest)}${escapeHTML(airportInfo(dest).city)}</h3><span>${round ? countLabel(pair.nights,tr('notte','night'),tr('notti','nights')) : tr('Solo andata','One way')}${round && home !== origin ? tr(' · rientro a ',' · back to ') + escapeHTML(airportInfo(home).city) : ''}</span></div>
-      ${leg(outbound,tr('Andata','Outbound'))}${round ? leg(pair.inbound,tr('Ritorno','Return')) : ''}
-      ${round && dest !== away ? `<p class="notice">${tr(`Arrivi a ${escapeHTML(airportInfo(dest).name)} e riparti da ${escapeHTML(airportInfo(away).name)}: il trasferimento è a carico tuo.`,`You land at ${escapeHTML(airportInfo(dest).name)} and fly back from ${escapeHTML(airportInfo(away).name)}: getting between them is up to you.`)}</p>` : ''}
-      <div class="tags">${tags}</div>
+      <div class="trip-head"><h3>${escapeHTML(airportInfo(origin).city)}${icon('arrow-right','sm')}${flag(dest)}${escapeHTML(airportInfo(dest).city)}</h3><span>${round ? countLabel(pair.nights,tr('notte','night'),tr('notti','nights')) : tr('Solo andata','One way')}${round && home !== origin ? tr(' · rientro a ',' · back to ') + escapeHTML(airportInfo(home).city) : ''}</span></div>
+      <div class="legs">${leg(outbound,tr('Andata','Outbound'))}${round ? leg(pair.inbound,tr('Ritorno','Return')) : ''}</div>
+      ${round && dest !== away ? `<p class="ct-callout ct-callout--warning trip-notice">${tr(`Arrivi a ${escapeHTML(airportInfo(dest).name)} e riparti da ${escapeHTML(airportInfo(away).name)}: il trasferimento è a carico tuo.`,`You land at ${escapeHTML(airportInfo(dest).name)} and fly back from ${escapeHTML(airportInfo(away).name)}: getting between them is up to you.`)}</p>` : ''}
+      <div class="trip-facts">${tags}</div>
     </div>
     <div class="trip-side">
       <div class="trip-price"><strong>${money(pair.price)}</strong><span>${round ? tr('andata e ritorno','return') : tr('solo andata','one way')}${people > 1 ? `, ${people} ${tr('persone','people')}` : ''}</span></div>
-      ${single ? `<p class="single-ticket" title="${tr('Prezzo di Google per un solo biglietto di andata e ritorno con questo volo di andata. Il ritorno si sceglie su Google e può non essere quello mostrato qui.','Google’s price for a single return ticket with this outbound flight. The return is chosen on Google and may not be the one shown here.')}">${tr(`Con questa andata Google vende un biglietto A/R unico da ${money(single)}, ma con un ritorno che può essere diverso da questo.`,`With this outbound Google sells a single return ticket from ${money(single)}, but its return may differ from this one.`)}</p>` : ''}
-      ${link(primary, tr('Vedi offerta','View deal'), 'primary-link')}
-      ${round ? `<div class="leg-links">${link(outbound.booking_url,tr('Solo andata','Outbound only'),'text-link')}${link(pair.inbound.booking_url,tr('Solo ritorno','Return only'),'text-link')}</div>` : ''}
-      <div class="price-age ${pair.needs_recheck ? 'stale' : ''}">${pair.needs_recheck ? tr('Prezzo da aggiornare','Price needs updating') : tr('Prezzo delle ','Price as of ') + checked}<button type="button" class="recheck">${tr('Aggiorna','Update')}</button></div>
+      ${single ? `<p class="ct-callout single-ticket" title="${tr('Prezzo di Google per un solo biglietto di andata e ritorno con questo volo di andata. Il ritorno si sceglie su Google e può non essere quello mostrato qui.','Google’s price for a single return ticket with this outbound flight. The return is chosen on Google and may not be the one shown here.')}">${tr(`Con questa andata Google vende un biglietto A/R unico da ${money(single)}, ma con un ritorno che può essere diverso da questo.`,`With this outbound Google sells a single return ticket from ${money(single)}, but its return may differ from this one.`)}</p>` : ''}
+      ${link(primary, `${tr('Vedi offerta','View deal')}${icon('arrow-up-right','sm')}`, 'ct-button ct-button--sm trip-offer')}
+      ${round ? `<div class="leg-links">${link(outbound.booking_url,tr('Solo andata','Outbound only'),'ct-link')}${link(pair.inbound.booking_url,tr('Solo ritorno','Return only'),'ct-link')}</div>` : ''}
+      <div class="price-age ${pair.needs_recheck ? 'stale' : ''}"><span>${pair.needs_recheck ? `<span class="ct-warning">${tr('Prezzo da aggiornare','Price needs updating')}</span>` : tr('Prezzo delle ','Price as of ') + checked}</span><button type="button" class="recheck ct-button ct-button--plain ct-button--sm">${icon('arrows-clockwise','sm')}${tr('Aggiorna','Update')}</button></div>
       <div class="recheck-output" role="status"></div>
     </div>
   </article>`;
@@ -650,12 +667,13 @@ if (jobId) poll();
 // Restarts the portal, waits for it to answer again and reloads the page.
 if ($('restart')) $('restart').addEventListener('click', async () => {
   const button = $('restart');
-  button.disabled = true; button.textContent = tr('Riavvio…','Restarting…');
+  const failed = () => { button.disabled = false; button.removeAttribute('aria-busy'); button.setAttribute('aria-label', tr('Riavvio non riuscito','Restart failed')); button.dataset.ctTooltip = tr('Riavvio non riuscito','Restart failed'); };
+  button.disabled = true; button.setAttribute('aria-busy','true'); button.setAttribute('aria-label', tr('Riavvio…','Restarting…'));
   try {
     const response = await fetch('/api/restart', {method: 'POST'});
     if (!response.ok) throw new Error('restart');
   } catch (error) {
-    button.disabled = false; button.textContent = tr('Riavvio non riuscito','Restart failed');
+    failed();
     return;
   }
   await new Promise(resolve => setTimeout(resolve, 1200));
@@ -663,7 +681,7 @@ if ($('restart')) $('restart').addEventListener('click', async () => {
     try { if ((await fetch('/api/health', {cache: 'no-store'})).ok) { location.reload(); return; } } catch (error) {}
     await new Promise(resolve => setTimeout(resolve, 500));
   }
-  button.disabled = false; button.textContent = tr('Riavvio non riuscito','Restart failed');
+  failed();
 });
 // The language links keep the current search (?ricerca=) in the address.
 document.querySelectorAll('.language-switch [data-lang]').forEach(link => link.addEventListener('click', event => {
