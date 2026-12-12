@@ -1,4 +1,4 @@
-/* Flight Finder portal on Contrail Web 1.3.0 (web product language).
+/* Flight Finder portal on Contrail Web 1.3.2 (web product language).
    Composition only: the frame, query panel, results, filters drawer, result cards and
    states are Contrail Web patterns (.cw-*); this file arranges Flight Finder's own parts
    (airport pickers, weekdays, time windows, nights, price calendar) with Contrail tokens.
@@ -74,8 +74,6 @@ button, input, select { font: inherit; color: inherit; }
 .cw-query__field .route-input { font: var(--ct-typography-body); }
 .cw-query__field .route-input::placeholder { color: var(--ct-color-text-tertiary); }
 .route-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ct-space-gap-sm); }
-.cw-query__field .anywhere .ct-toggle { width: 51px; background: var(--ct-toggle-track-off); } /* undo the query-field input reset; 51px is .ct-toggle's own width */
-.cw-query__field .anywhere .ct-toggle:checked { background: var(--ct-toggle-track-on); }
 .anywhere { min-height: 0; gap: var(--ct-space-gap-sm); font: var(--ct-typography-footnote); color: var(--ct-color-text-secondary); }
 .destination-set { position: relative; display: flex; align-items: center; }
 .cw-query__field .destination-set select { min-height: var(--ct-size-control-sm); padding-right: var(--ct-space-inset-xl); cursor: pointer; }
