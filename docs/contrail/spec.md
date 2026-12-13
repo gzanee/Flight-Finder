@@ -1,6 +1,11 @@
-# Flight Finder portal on Contrail App 1.2.0
+# Flight Finder portal on Contrail
 
-Status: approved plan, implemented on branch `contrail-ui`.
+Status: implemented. The portal now uses **Contrail Web 1.3.2**, the
+product language of Contrail for browser products (`cw-*` patterns: top bar,
+query bar, results with a sticky filter column and drawer, result cards,
+pagination, states). The first migration used Contrail App 1.2.0: sections 3
+and 4 below describe that first layout and are kept as history; the goals,
+installation contract, constraints and acceptance criteria still apply.
 Scope: the web portal only (`templates/weekends.html`, `static/weekends.css`,
 `static/weekends.js`, one static route in `app.py`). The mobile app, the PDF,
 the API, the engine and the database are out of scope and must not change.
@@ -20,16 +25,18 @@ the API, the engine and the database are out of scope and must not change.
 
 ## 2. Installation contract
 
-- `package.json` depends on `@contrail/web` (`npm:@gzanee/contrail-web@^1.2.0`).
+- `package.json` depends on `@contrail/web` (`npm:@gzanee/contrail-web@^1.3.2`).
 - `.npmrc` names the registry and reads `${NODE_AUTH_TOKEN}`; no token is
   written to any file. Installs run as
-  `NODE_AUTH_TOKEN="$(gh auth token)" npm ci` (the launch script does it).
+  `NODE_AUTH_TOKEN="$(gh auth token)" npm ci`. The launch script runs it on
+  the first start and whenever the installed version differs from
+  `package-lock.json`.
 - Flask serves `node_modules/@contrail/web/dist` at `/contrail/<file>`; fonts
   resolve relative to `contrail.css`. `node_modules/` is git-ignored.
-- The page loads `contrail-tokens.css`, `contrail.css`, `icons.js`,
-  `contrail.js`, then `weekends.css` / `weekends.js`, and calls
-  `Contrail.init(document)`. Contrail Web (`.cw-*`) is not loaded: the
-  portal has no marketing sections.
+- The page loads `contrail-tokens.css`, `contrail.css`, `contrail-web.css`,
+  `icons.js`, `contrail.js`, `contrail-web.js`, then `weekends.css` /
+  `weekends.js`, and calls `Contrail.init(document)` and `ContrailWeb.init(document)`. `static/theme.js`
+  applies the saved theme (light by default) before the first paint.
 
 ## 3. Screen composition
 

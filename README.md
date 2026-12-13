@@ -74,6 +74,10 @@ Configurable origins and **Anywhere** coverage are separate things: explicit sea
 - Sort by total price, time at destination, flight duration or departure.
   View minimum prices by date using the same live search results.
 
+The page is in Italian or English: the IT/EN switch at the top changes it
+and the choice is remembered; on the first visit the browser language decides.
+City and airport names, messages and the PDF follow the same language.
+
 The page is `/`. The old `/classic` and `/weekends` URLs redirect there:
 there are no longer separate pages or workers.
 
@@ -118,6 +122,8 @@ Filtering saved results does not start a new Google search.
 
 Verified with **Python 3.12**. Dependencies are pinned in [requirements.txt](requirements.txt); one package is installed from Git, so **Git** is also required.
 
+The interface uses the [Contrail](https://github.com/gzanee/contrail-design-system) design system: the private package `@gzanee/contrail-web` on GitHub Packages, installed in `node_modules`. You need **Node.js** and the **GitHub CLI** logged in (`gh auth login`). The token is passed to `npm ci` for that command only: never write it in `.npmrc` or any other file.
+
 ```bash
 git clone https://github.com/gzanee/Flight-Finder.git
 cd Flight-Finder
@@ -125,14 +131,17 @@ cd Flight-Finder
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+NODE_AUTH_TOKEN="$(gh auth token)" npm ci
 python app.py
 ```
 
 Open **[http://localhost:5001](http://localhost:5001/)**.
 
+On macOS you can also double-click `Avvia Flight Finder.command`: it prepares the Python environment, installs Contrail the first time or whenever the installed version differs from `package-lock.json`, starts the server and opens the browser.
+
 On Windows, activate the environment with `.venv\Scripts\activate` instead of `source .venv/bin/activate`. You can also use `flask --app app run` during development.
 
-No API key is required. Searches use unofficial libraries to read Google Flights data. The current app interface is in Italian.
+No API key is required. Searches use unofficial libraries to read Google Flights data. The interface is available in Italian and English.
 
 ### Configuration
 
@@ -163,7 +172,10 @@ flowchart TD
 - `flightcore/live_quotes.py`: fast-flights queries, fli decoder, cache and retries.
 - `flightcore/flexible_jobs.py`: single worker, persistence and rechecks.
 - `flightcore/flexible_api.py`: page and APIs for the unified engine.
-- `static/weekends.*`, `templates/weekends.html`: unified interface.
+- `static/weekends.*`, `templates/weekends.html`: unified interface, built with
+  Contrail Web (served from `node_modules` at `/contrail/<file>`; see `docs/contrail/spec.md`).
+- `flightcore/i18n.py`: language choice and English translation of the engine messages.
+- `flightcore/airport_names.py`: Wikidata snapshot of city and airport names in Italian and English.
 - `app.py`: startup, autocomplete and translation of legacy requests.
 
 Some filenames retain "flexible" or "weekends" for continuity;

@@ -74,6 +74,10 @@ La scelta libera delle origini e la copertura di **Ovunque** sono due cose diver
 - Ordinamento per prezzo totale, tempo a destinazione, durata dei voli o
   partenza. Riepilogo dei prezzi minimi per data sugli stessi risultati live.
 
+La pagina è in italiano o in inglese: il selettore IT/EN in alto la cambia
+e la scelta resta salvata; alla prima visita decide la lingua del browser.
+Nomi di città e aeroporti, messaggi e PDF seguono la stessa lingua.
+
 La pagina è `/`. I vecchi indirizzi `/classic` e `/weekends` rimandano lì:
 non ci sono più pagine o worker separati.
 
@@ -118,6 +122,8 @@ I filtri applicati ai risultati già salvati non avviano una nuova scansione di 
 
 Verificato con **Python 3.12**. Le dipendenze sono fissate in [requirements.txt](requirements.txt); includono un pacchetto installato da Git, quindi serve anche **Git**.
 
+L’interfaccia usa il design system [Contrail](https://github.com/gzanee/contrail-design-system): il pacchetto privato `@gzanee/contrail-web` su GitHub Packages, installato in `node_modules`. Servono **Node.js** e la **GitHub CLI** con login (`gh auth login`). Il token passa a `npm ci` solo per quel comando: non va mai scritto in `.npmrc` o in altri file.
+
 ```bash
 git clone https://github.com/gzanee/Flight-Finder.git
 cd Flight-Finder
@@ -125,10 +131,13 @@ cd Flight-Finder
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+NODE_AUTH_TOKEN="$(gh auth token)" npm ci
 python app.py
 ```
 
 Apri **[http://localhost:5001](http://localhost:5001/)**.
+
+Su macOS basta anche un doppio clic su `Avvia Flight Finder.command`: prepara l’ambiente Python, installa Contrail al primo avvio o quando la versione installata è diversa da quella di `package-lock.json`, avvia il server e apre il browser.
 
 Su Windows, attiva l'ambiente con `.venv\Scripts\activate` al posto di `source .venv/bin/activate`. In sviluppo è disponibile anche `flask --app app run`.
 
@@ -163,7 +172,10 @@ flowchart TD
 - `flightcore/live_quotes.py`: query fast-flights, decoder fli, cache e retry.
 - `flightcore/flexible_jobs.py`: un solo worker, persistenza e ricontrollo.
 - `flightcore/flexible_api.py`: pagina e API del motore unico.
-- `static/weekends.*`, `templates/weekends.html`: interfaccia unica.
+- `static/weekends.*`, `templates/weekends.html`: interfaccia unica, costruita con
+  Contrail Web (servito da `node_modules` su `/contrail/<file>`; vedi `docs/contrail/spec.md`).
+- `flightcore/i18n.py`: scelta della lingua e traduzione inglese dei messaggi del motore.
+- `flightcore/airport_names.py`: snapshot Wikidata dei nomi di città e aeroporti in italiano e in inglese.
 - `app.py`: avvio, autocomplete e traduzione delle vecchie richieste.
 
 I nomi di alcuni file conservano “flexible” o “weekends” per continuità;
