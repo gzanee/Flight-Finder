@@ -171,10 +171,27 @@ def api_health():
     )
 
 
+def close_on_exec(limit: int = 4096) -> None:
+    """Mark every descriptor above stdio as closed by the coming exec.
+
+    The server keeps its listening socket inheritable, and an inherited socket
+    would keep the port busy in the new process. Closing descriptors here
+    instead (os.closerange) pulls them from under threads still at work: the
+    Rust runtime of primp, used by a running search, then panics with "Bad file
+    descriptor" and aborts the process before the exec. Marked descriptors stay
+    open until execv replaces the process, which closes them all at once.
+    """
+    for fd in range(3, limit):
+        try:
+            if os.get_inheritable(fd):
+                os.set_inheritable(fd, False)
+        except OSError:
+            pass  # not an open descriptor
+
+
 def relaunch():
     """Replace this process with a fresh one: new code, templates and port."""
-    # The server keeps its listening socket inheritable: close it to free the port.
-    os.closerange(3, 4096)
+    close_on_exec()
     os.execv(sys.executable, [sys.executable, *sys.argv])
 
 
