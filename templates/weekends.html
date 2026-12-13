@@ -216,7 +216,7 @@
           <div class="view-switch" role="group" aria-label="{{ tr('Visualizza risultati', 'Show results') }}"><button id="view-destinations" class="ct-chip" type="button" aria-pressed="true">{{ icon('squares-four') }}{{ tr('Per destinazione', 'By destination') }}</button><button id="view-trips" class="ct-chip" type="button" aria-pressed="false">{{ icon('list') }}{{ tr('Tutti i voli', 'All flights') }}</button></div>
           <button id="back-destinations" class="ct-button ct-button--plain ct-button--sm" type="button" hidden>{{ icon('caret-left', 'sm') }}{{ tr('Tutte le destinazioni', 'All destinations') }}</button>
           <span class="cw-toolbar__spacer"></span>
-          <button id="density" class="ct-chip density-switch" type="button" aria-pressed="false" hidden>{{ tr('Vista compatta', 'Compact view') }}</button>
+          <button id="density" class="ct-chip density-switch" type="button" aria-pressed="false" hidden>{{ icon('rows') }}{{ tr('Vista compatta', 'Compact view') }}</button>
           <span id="filter-count" class="ct-badge" role="status"></span>
           <label class="ct-select sort"><span class="ct-visually-hidden">{{ tr('Ordina per', 'Sort by') }}</span><select id="result-sort"><option value="price">{{ tr('Prezzo più basso', 'Lowest price') }}</option><option value="useful">{{ tr('Più tempo a destinazione', 'Most time at destination') }}</option><option value="duration">{{ tr('Voli più brevi', 'Shortest flights') }}</option><option value="departure">{{ tr('Partenza più vicina', 'Earliest departure') }}</option></select>{{ caret() }}</label>
         </div>
