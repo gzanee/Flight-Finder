@@ -24,11 +24,28 @@ fi
 
 # Design system Contrail (pacchetto privato su GitHub Packages): il token
 # arriva dal login della GitHub CLI solo per questo comando, mai in un file.
-if [ ! -f node_modules/@contrail/web/dist/contrail.css ]; then
-  echo "Installo il design system Contrail (solo la prima volta)..."
+# Si installa al primo avvio e ogni volta che la versione in node_modules non
+# è quella fissata in package-lock.json (per esempio dopo un git pull).
+contrail_version() {
+  .venv/bin/python - "$1" <<'PY' 2>/dev/null
+import json, sys
+data = json.load(open(sys.argv[1]))
+print(data["packages"]["node_modules/@contrail/web"]["version"] if "packages" in data else data["version"])
+PY
+}
+WANTED="$(contrail_version package-lock.json)"
+INSTALLED="$(contrail_version node_modules/@contrail/web/package.json)"
+if [ ! -f node_modules/@contrail/web/dist/contrail.css ] || [ -z "$WANTED" ] || [ "$INSTALLED" != "$WANTED" ]; then
+  if [ -n "$INSTALLED" ]; then
+    echo "Aggiorno il design system Contrail da ${INSTALLED} a ${WANTED:-quella del package-lock}..."
+  else
+    echo "Installo il design system Contrail ${WANTED}..."
+  fi
   command -v npm >/dev/null || { echo "npm non trovato: installa Node.js"; read -r; exit 1; }
   TOKEN="$(gh auth token 2>/dev/null)" || { echo "Accedi prima con: gh auth login"; read -r; exit 1; }
   NODE_AUTH_TOKEN="$TOKEN" npm ci --no-audit --no-fund || { echo "Installazione di Contrail fallita"; read -r; exit 1; }
+  INSTALLED="$(contrail_version node_modules/@contrail/web/package.json)"
+  [ -n "$WANTED" ] && [ "$INSTALLED" = "$WANTED" ] || { echo "Contrail installato (${INSTALLED:-nessuno}) diverso da package-lock.json (${WANTED:-illeggibile})"; read -r; exit 1; }
 fi
 
 # Apri il browser appena il server risponde.
