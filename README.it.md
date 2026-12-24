@@ -13,7 +13,7 @@ Cerca voli, confronta combinazioni e scegli quanto vuoi spendere — e quanto te
 ![SQLite](https://img.shields.io/badge/Persistenza-SQLite-003B57?logo=sqlite&logoColor=white)
 ![Stato](https://img.shields.io/badge/Stato-in%20sviluppo-F59E0B)
 
-[Anteprima](#anteprima) · [Funzionalità](#funzionalità) · [Avvio rapido](#avvio-rapido) · [Architettura](#architettura) · [API](docs/API.md) · [Test](#test) · [Dati e limiti](#dati-copertura-e-limiti) · [Android](https://github.com/gzanee/Flight-Finder-Mobile)
+[Video dimostrativo](https://drive.google.com/file/d/1VX9uFXe6Yb1xDC2Zb6Zua_-LSZJMe3Ki/view?usp=sharing) · [Anteprima](#anteprima) · [Demo offline](#demo-offline) · [Funzionalità](#funzionalità) · [Avvio rapido](#avvio-rapido) · [Architettura](#architettura) · [API](docs/API.md) · [Test](#test) · [Dati e limiti](#dati-copertura-e-limiti) · [Android](https://github.com/gzanee/Flight-Finder-Mobile)
 
 </div>
 
@@ -26,6 +26,8 @@ L'idea nasce da una domanda pratica: *dove posso andare, rispettando il mio budg
 > **Scegli tu da dove partire.** Puoi cercare dagli aeroporti italiani e internazionali presenti nel catalogo, selezionandoli per nome, città o codice IATA. **Venezia (VCE) e Treviso (TSF) sono soltanto i valori precompilati per comodità dell'autore: puoi rimuoverli e sostituirli.** Non sono un vincolo del motore.
 
 ## Anteprima
+
+[Guarda il video dimostrativo precedente](https://drive.google.com/file/d/1VX9uFXe6Yb1xDC2Zb6Zua_-LSZJMe3Ki/view?usp=sharing) (gli screenshot qui sotto mostrano l'interfaccia più recente). La **[demo offline](#demo-offline)** utilizza la vera logica di confronto dei risultati con dati fittizi, senza dipendenze private né richieste a Google.
 
 Riesci a partire venerdì dopo il lavoro e rientrare domenica? Imposta gli orari e confronta quanto tempo ti resta a destinazione per ciascuna tariffa.
 
@@ -135,7 +137,7 @@ non ci sono più pagine o worker separati.
 - **Tre modi di scegliere**: viaggio più economico, più tempo a destinazione
   e miglior compromesso. Quest'ultimo mostra euro aggiuntivi e ore guadagnate:
   ammette al massimo il maggiore tra 20 € e il 50% del prezzo minimo, e
-  3 € per ogni ora guadagnata. Tra i candidati sceglie il costo per ora più
+  3 € per ogni ora guadagnata. Tra i candidati sceglie il costo totale per ora a destinazione più
   basso. Se nessuno conviene, lo dichiara. In sola andata propone solo il più
   economico; i viaggi con cambio di aeroporto a destinazione non partecipano
   al confronto del tempo.
@@ -158,7 +160,34 @@ Con una ricerca incompleta sono esplicitamente parziali.
 
 I filtri applicati ai risultati già salvati non avviano una nuova scansione di Google.
 
+## Demo offline
+
+Prova localmente confronto, filtri e suggerimenti senza accesso a Contrail o al provider dei voli. La demo usa un'interfaccia semplificata separata e **dati di volo fittizi**, non offerte attuali.
+
+Con Python 3.12:
+
+```bash
+git clone https://github.com/gzanee/Flight-Finder.git
+cd Flight-Finder
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-demo.txt
+python demo.py
+```
+
+Apri **[http://127.0.0.1:5050](http://127.0.0.1:5050/)**. Puoi confrontare prezzo, tempo a destinazione, origine e destinazione. La demo è in sola lettura: usa `flightcore/result_browser.py` su sei viaggi di esempio deterministici, senza ricerca live, pacchetti privati, Node.js o credenziali.
+
+Per eseguire i test di base della demo (separati dai test del motore completo):
+
+```bash
+python -m unittest tests.test_portfolio_demo
+```
+
+Su Windows attiva l'ambiente con `.venv\\Scripts\\activate`.
+
 ## Avvio rapido
+
+> L'applicazione completa con ricerca live richiede attualmente l'accesso autorizzato al pacchetto privato Contrail. Chi vuole valutare il progetto può avviare la demo offline senza credenziali.
 
 Verificato con **Python 3.12**. Le dipendenze sono fissate in [requirements.txt](requirements.txt); includono un pacchetto installato da Git, quindi serve anche **Git**.
 
@@ -355,6 +384,6 @@ Flight Finder nasce da un'esigenza personale di pianificazione dei viaggi ed è 
 
 ## Licenza
 
-MIT. Le dipendenze mantengono le loro licenze:
+[MIT](LICENSE) per il codice di questo repository. Contrail resta una dipendenza privata separata e non è incluso in questa licenza. Le altre dipendenze mantengono le loro licenze:
 [punitarani/fli](https://github.com/punitarani/fli) e
 [AWeirdDev/flights](https://github.com/AWeirdDev/flights).
