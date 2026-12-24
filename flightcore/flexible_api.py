@@ -30,15 +30,13 @@ def candidate_routes(spec):
     if spec.destination_set != "real":
         return {origin: airports.destination_set(spec.destination_set) for origin in spec.origins}
     route_map = {origin: routes.destinations(origin) for origin in spec.origins}
-    if not any(route_map.values()):
+    if not all(route_map.values()):
         # Seed pool for origins without a route catalog: every candidate needs
         # a live search; this does not imply a connection from that origin.
         snapshot = json.loads(routes.SNAPSHOT.read_text())
-        route_map = {
-            "catalogo_generale": sorted(
-                {code for codes in snapshot.values() if isinstance(codes, list) for code in codes}
-            )
-        }
+        route_map["catalogo_generale"] = sorted(
+            {code for codes in snapshot.values() if isinstance(codes, list) for code in codes}
+        )
     return route_map
 
 
@@ -155,3 +153,14 @@ def recheck(job_id, result_id):
     if "message" in check:
         check["message"] = i18n.translate(check["message"])
     return jsonify(check)
+
+
+@blueprint.route(
+    "/api/search/jobs/<job_id>/results/<result_id>/price-insights/legs", methods=["POST"]
+)
+def leg_insights(job_id, result_id):
+    """Google's price insights for the outbound and the return of a trip, on request."""
+    try:
+        return jsonify(manager.leg_insights(job_id, result_id))
+    except LiveUnavailable as exc:
+        return jsonify(error=i18n.translate(str(exc)), status="unavailable"), 503

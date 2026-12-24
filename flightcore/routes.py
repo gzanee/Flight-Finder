@@ -16,9 +16,8 @@ errori gravi e silenziosi — "Athens International Airport" somiglia abbastanza
 un aeroporto indiano da far finire la ricerca a Bikaner. Wikidata da' il codice
 ufficiale, oppure nessun codice.
 
-Il risultato viene messo in cache su disco per 30 giorni (le mappe delle rotte
-cambiano con le stagioni, non con le ore). Se la rete non risponde o Wikipedia
-cambia formato, si ricade sullo snapshot incluso nel repository.
+Al primo uso dopo 24 ore aggiorniamo il catalogo, conservando anche le mete
+gia' note per non perdere collegamenti stagionali o saltati durante l'estrazione.
 Le fonti possono essere incomplete o obsolete: questa lista non prova che un
 volo operi in una data specifica e non contiene disponibilita' o prezzi.
 """
@@ -40,7 +39,8 @@ WIKI_HTML = "https://en.wikipedia.org/api/rest_v1/page/html/{page}"
 WIKI_API = "https://en.wikipedia.org/w/api.php"
 WIKIDATA_API = "https://www.wikidata.org/w/api.php"
 
-CACHE_TTL_SECONDS = 30 * 24 * 3600
+CACHE_TTL_SECONDS = 24 * 3600
+RETRY_SECONDS = 900
 BATCH = 50  # limite delle API di Wikipedia/Wikidata per richiesta
 IATA_LENGTH = 3
 
@@ -56,7 +56,8 @@ WIKI_PAGES = {
 SNAPSHOT = Path(__file__).parent / "data" / "routes.json"
 
 _lock = threading.Lock()
-_memo: dict[str, list[str]] = {}
+_origin_locks: dict[str, threading.Lock] = {}
+_retry_after: dict[str, float] = {}
 
 
 # ---------------------------------------------------------------------- #
@@ -70,27 +71,34 @@ def _cache_path() -> Path:
     return Path(os.getenv("FLIGHT_FINDER_CACHE_DIR", ".cache")) / "routes.json"
 
 
-def _read_cache(origin: str) -> list[str] | None:
+def _read_cache(origin: str) -> tuple[float, list[str]]:
     try:
         blob = json.loads(_cache_path().read_text())
     except (OSError, ValueError):
-        return None
-    entry = blob.get(origin)
-    if not entry or time.time() - entry.get("ts", 0) > CACHE_TTL_SECONDS:
-        return None
-    return entry.get("destinations") or None
+        return 0, []
+    entry = blob.get(origin, {}) if isinstance(blob, dict) else {}
+    if not isinstance(entry, dict):
+        return 0, []
+    ts, codes = entry.get("ts"), entry.get("destinations")
+    if not isinstance(ts, (float, int)) or not isinstance(codes, list):
+        return 0, []
+    return ts, [c for c in codes if isinstance(c, str) and re.fullmatch("[A-Z]{3}", c)]
 
 
 def _write_cache(origin: str, destinations: list[str]) -> None:
     path = _cache_path()
     try:
         blob = json.loads(path.read_text()) if path.exists() else {}
-    except ValueError:
+    except (OSError, ValueError):
+        blob = {}
+    if not isinstance(blob, dict):
         blob = {}
     blob[origin] = {"ts": time.time(), "destinations": destinations}
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(blob, indent=1))
+        tmp = path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(blob, indent=1))
+        tmp.replace(path)
     except OSError as exc:
         logger.warning("Impossibile salvare le rotte di %s: %s", origin, exc)
 
@@ -182,13 +190,36 @@ def _iata_codes(client, pages: list[str]) -> list[str]:
     return codes
 
 
+def _airport_page(client, origin: str) -> str:
+    if origin in WIKI_PAGES:
+        return WIKI_PAGES[origin]
+    if not re.fullmatch("[A-Z]{3}", origin):
+        raise ValueError("Codice IATA non valido")
+    query = (
+        'SELECT DISTINCT ?article WHERE { ?airport wdt:P238 "' + origin + '" . '
+        "?article schema:about ?airport; schema:isPartOf <https://en.wikipedia.org/> . "
+        "} LIMIT 2"
+    )
+    params = urllib.parse.urlencode({"query": query, "format": "json"})
+    response = client.get(
+        "https://query.wikidata.org/sparql?" + params,
+        headers={"User-Agent": "FlightFinder/1.0 (airport route lookup, Python primp)"},
+        timeout=8,
+    )
+    rows = json.loads(response.text)["results"]["bindings"]
+    if len(rows) != 1:
+        raise RuntimeError(f"Pagina aeroporto assente o ambigua per {origin}")
+    url = rows[0]["article"]["value"]
+    prefix = "https://en.wikipedia.org/wiki/"
+    if not url.startswith(prefix):
+        raise RuntimeError("Pagina aeroporto non valida")
+    return urllib.parse.quote(urllib.parse.unquote(url[len(prefix) :]), safe="")
+
+
 def fetch(origin: str) -> list[str]:
     """Scarica le destinazioni reali di un aeroporto. Solleva in caso di errore."""
-    page = WIKI_PAGES.get(origin.upper())
-    if not page:
-        raise RuntimeError(f"Nessuna pagina Wikipedia configurata per {origin}")
-
     client = _client()
+    page = _airport_page(client, origin.upper())
     pages = _resolve_redirects(client, _linked_pages(client, page))
     codes = [c for c in _iata_codes(client, pages) if c != origin.upper()]
     if not codes:
@@ -202,44 +233,31 @@ def fetch(origin: str) -> list[str]:
 
 
 def destinations(origin: str, refresh: bool = False) -> list[str]:
-    """
-    Destinazioni reali di un aeroporto, con tre livelli di ripiego.
-
-    Memoria del processo, poi cache su disco, poi rete, poi lo snapshot incluso
-    nel repository: una ricerca non deve fallire perche' Wikipedia e' lenta.
-    """
+    """Aggiorna per origine al primo utilizzo dopo la scadenza."""
     origin = origin.upper()
-
     with _lock:
-        if not refresh and origin in _memo:
-            return _memo[origin]
-
-    if not refresh:
-        cached = _read_cache(origin)
-        if cached:
-            with _lock:
-                _memo[origin] = cached
-            return cached
-
-    try:
-        codes = fetch(origin)
-        _write_cache(origin, codes)
-    except Exception as exc:
-        logger.warning("Rotte reali di %s non scaricabili (%s): uso lo snapshot", origin, exc)
-        codes = _read_snapshot(origin)
-
-    with _lock:
-        _memo[origin] = codes
-    return codes
+        guard = _origin_locks.setdefault(origin, threading.Lock())
+    with guard:
+        ts, cached = _read_cache(origin)
+        known = set(cached).union(_read_snapshot(origin)) - {origin}
+        fresh = cached and 0 <= time.time() - ts < CACHE_TTL_SECONDS
+        if not refresh and (fresh or time.monotonic() < _retry_after.get(origin, 0)):
+            return sorted(known)
+        try:
+            codes = sorted(known.union(fetch(origin)) - {origin})
+        except Exception as exc:
+            logger.warning("Aggiornamento rotte %s fallito: %s", origin, exc)
+            _retry_after[origin] = time.monotonic() + RETRY_SECONDS
+            return sorted(known)
+        with _lock:
+            _write_cache(origin, codes)
+        _retry_after.pop(origin, None)
+        return codes
 
 
 def destinations_for(origins: list[str], known: set[str] | None = None) -> dict[str, list[str]]:
     """
-    Mappa aeroporto di partenza -> sue destinazioni reali.
-
-    Tenere le liste separate per origine, invece di unirle, evita di cercare
-    rotte che non esistono: TSF non vola dove vola VCE, e il prodotto cartesiano
-    sprecherebbe gran parte delle richieste.
+    Elenchi per origine. Il piano flessibile ne verifica l'unione da ogni scalo.
     """
     result = {}
     for origin in origins:
