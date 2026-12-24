@@ -252,6 +252,12 @@ DISPLAY_NAMES = {
 }
 
 
+# Airports on one side of a border that serve the city on the other side: the
+# flag and the country search follow the city they are sold under. The
+# EuroAirport of Basel stands on French soil (Saint-Louis) and is binational.
+COUNTRY_OVERRIDES = {"BSL": "ch"}
+
+
 @functools.lru_cache(maxsize=len(i18n.LANGUAGES))
 def _localized_names(language: str) -> dict[str, dict[str, str]]:
     """Snapshot da Wikidata nella lingua, vedi ``airport_names``."""
@@ -284,7 +290,7 @@ def details(code: str, language: str | None = None) -> dict[str, str]:
     city = localized.get("city") or metadata.get("city") or full_name
     city, full_name = DISPLAY_NAMES[language].get(code, (city, full_name))
     # ISO 3166-1 alpha-2, for the flag next to the city name ("" if unknown).
-    country = (metadata.get("country") or "").lower()
+    country = COUNTRY_OVERRIDES.get(code) or (metadata.get("country") or "").lower()
     return {"code": code, "city": city, "name": full_name, "country": country}
 
 

@@ -149,6 +149,8 @@ def test_nomi_italiani_e_aeroporti_secondari_nella_citta():
     assert airports.details("CRL")["city"] == "Bruxelles"
     assert airports.details("VCE")["city"] == "Venezia"
     assert airports.details("TSF")["city"] == "Treviso"
+    # Basel's EuroAirport is in France but serves Basel: Swiss flag.
+    assert airports.details("BSL")["country"] == "ch"
     # Fuori dallo snapshot resta il catalogo offline.
     assert airports.details("XXQ")["name"] == "Aeroporto non identificato"
     assert pick_city("Aeroporto di Danzica-Lech Wałęsa", ["Tripla Città", "Danzica"]) == "Danzica"
