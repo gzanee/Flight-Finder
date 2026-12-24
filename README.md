@@ -1,6 +1,6 @@
 <div align="center">
 
-# ✈️ Flight Finder
+# ✈️ Flight Finder · Web
 
 **More airports. Flexible dates. More time to travel.**
 
@@ -13,17 +13,58 @@ Search flights, compare combinations and decide how much to spend — and how mu
 
 **English** · [Italiano](README.it.md)
 
-[Features](#features) · [Quick start](#quick-start) · [Architecture](#architecture) · [API reference (Italian)](docs/API.md) · [Tests](#tests) · [Data and limitations](#data-coverage-and-limitations)
+[Preview](#preview) · [Features](#features) · [Quick start](#quick-start) · [Architecture](#architecture) · [API reference (Italian)](docs/API.md) · [Tests](#tests) · [Data and limitations](#data-coverage-and-limitations) · [Android](https://github.com/gzanee/Flight-Finder-Mobile)
 
 </div>
 
 ---
 
-Flight Finder is a web app for exploring trips with **fixed or flexible dates**, **one-way or round-trip itineraries**, from **multiple departure airports** to specific destinations or **Anywhere** ("Ovunque" in the current Italian interface).
+Flight Finder is a web app for exploring trips with **fixed or flexible dates**, **one-way or round-trip itineraries**, from **multiple departure airports** to specific destinations or **Anywhere**.
 
 It starts with a practical question: *where can I go within my budget and the time I have available?* The engine combines flights, shows progress and saves results, so you can compare options and recheck prices before opening an offer on Google Flights.
 
 > **Choose where you fly from.** Search Italian and international airports in the catalog by name, city or IATA code. **Venice (VCE) and Treviso (TSF) are simply the author's convenient defaults: you can remove and replace them.** They do not restrict the search engine.
+
+## Preview
+
+Can you leave after work on Friday and get home on Sunday? Set the hours and compare how much time each fare buys you at your destination.
+
+<table>
+  <tr>
+    <th width="50%">Weekend search</th>
+    <th width="50%">Trip comparison</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/search.png"><img src="docs/screenshots/search.png" width="460" alt="Flexible dates with Friday departures, Sunday returns and two nights away"></a></td>
+    <td><a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" width="460" alt="Search results comparing the cheapest trip with the longest stay"></a></td>
+  </tr>
+  <tr>
+    <th width="50%">Destinations</th>
+    <th width="50%">Flight details</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/destinations.png"><img src="docs/screenshots/destinations.png" width="460" alt="Destination cards with airport names, prices and number of options"></a></td>
+    <td><a href="docs/screenshots/trips.png"><img src="docs/screenshots/trips.png" width="460" alt="Outbound and return times, airports and total fares in dark mode"></a></td>
+  </tr>
+</table>
+
+*Select a screenshot to enlarge it. Prices come from saved searches and may have changed.*
+
+<details>
+<summary><strong>Dark theme and price history</strong></summary>
+
+<table>
+  <tr>
+    <th width="50%">Dark theme</th>
+    <th width="50%">Price history</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/dark.png"><img src="docs/screenshots/dark.png" width="460" alt="Destination comparison and price filters in dark mode"></a></td>
+    <td><a href="docs/screenshots/price.png"><img src="docs/screenshots/price.png" width="460" alt="Price chart and typical fare range for a flight from Venice to Naples"></a></td>
+  </tr>
+</table>
+
+</details>
 
 ## Features
 
@@ -51,8 +92,7 @@ Configurable origins and **Anywhere** coverage are separate things: explicit sea
 
 - Search airports by name, city or IATA code; up to 10 origins and 200
   destinations. The prefilled Venice and Treviso origins can be changed.
-- Select a destination country: entering "Spagna" (Spain) adds all its
-  airports connected to the selected origins at once.
+- Enter a country to choose the flight catalog or expand the search to all available IATA codes. Review the airports before searching. Some have no scheduled flights.
 - Reuse the full set of candidate destinations from the previous search,
   or groups such as Europe, seaside, city breaks and long-haul.
 - Fixed dates: an exact departure and, for round trips, an exact return.
@@ -112,7 +152,7 @@ partial when the search is incomplete.
 
 1. **Choose your origins** and destinations, or select **Anywhere**.
 2. **Set the dates**, trip type and constraints that matter to you.
-3. **Review the plan**: see the combinations and maximum expected requests before starting.
+3. **Start the search** and follow its progress.
 4. **Explore results** as they arrive, comparing price, duration and time at destination.
 5. **Recheck your chosen trip**, open it on Google Flights or export the results as a PDF.
 
@@ -153,6 +193,8 @@ Environment variables are optional. Start from [.env.example](.env.example) for 
 | `FLASK_DEBUG` | Enable development reload with `1`; disable it with `0`. |
 | `LOG_LEVEL` | Log level, such as `INFO` or `DEBUG`. |
 | `FLIGHT_FINDER_CACHE_DIR` | Local data directory; the default database is `.cache/weekends.sqlite3`. |
+| `FLIGHT_FINDER_GOOGLE_CONCURRENCY` | Concurrent requests (1–3, default 2). |
+| `FLIGHT_FINDER_GOOGLE_MAX_RATE` | Maximum requests per second (0.1–10, default 4). |
 | `FLIGHT_FINDER_GOOGLE_INTERVAL` | Pause after each response, from `0.3` to `10` seconds; defaults to `0.3`. |
 
 ## Architecture
@@ -266,8 +308,7 @@ of available catalogs. Coverage is **non-exhaustive**, including for new
 routes and connecting flights. Explicit destinations allow searches outside
 that pool. A route is not discarded simply because it is absent from a table.
 
-Before starting, the app shows the number of combinations and a maximum
-request count. Each flight is searched only once, even when used for several
+Each flight is searched only once, even when used for several
 lengths of stay, and returns are searched only where an outbound flight fits
 the budget. A Google request carries up to **10 airports per side**: for
 direct flights, the page lists every flight for each pair at the same prices
@@ -290,12 +331,7 @@ in the single-ticket fare, and it may be a different flight.
 
 A connection is accepted if Google does not mark it as a self-transfer:
 single-ticket itineraries arrive without that flag, and disabling
-self-transfers also asks Google to hide them. All modes use the same serial
-worker, five-minute cache and interval: **0.3 seconds after each response**,
-configurable between 0.3 and 10 with `FLIGHT_FINDER_GOOGLE_INTERVAL`.
-The connection to Google is reused between searches. Response times and
-network errors add to this: it is not a guarantee of completion time or
-freedom from blocks.
+self-transfers also asks Google to hide them. By default, the engine runs up to two requests at a time and starts at most four per second. It caches quotes for five minutes and slows down after repeated errors. An unreadable response is treated as an incomplete check.
 
 The engine uses a 330-day Google Flights booking horizon and skips later
 dates, reporting them at the end of the job.

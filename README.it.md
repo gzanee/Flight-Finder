@@ -2,7 +2,7 @@
 
 <div align="center">
 
-# ✈️ Flight Finder
+# ✈️ Flight Finder · Web
 
 **Più aeroporti. Date flessibili. Più tempo per viaggiare.**
 
@@ -13,7 +13,7 @@ Cerca voli, confronta combinazioni e scegli quanto vuoi spendere — e quanto te
 ![SQLite](https://img.shields.io/badge/Persistenza-SQLite-003B57?logo=sqlite&logoColor=white)
 ![Stato](https://img.shields.io/badge/Stato-in%20sviluppo-F59E0B)
 
-[Funzionalità](#funzionalità) · [Avvio rapido](#avvio-rapido) · [Architettura](#architettura) · [API](docs/API.md) · [Test](#test) · [Dati e limiti](#dati-copertura-e-limiti)
+[Anteprima](#anteprima) · [Funzionalità](#funzionalità) · [Avvio rapido](#avvio-rapido) · [Architettura](#architettura) · [API](docs/API.md) · [Test](#test) · [Dati e limiti](#dati-copertura-e-limiti) · [Android](https://github.com/gzanee/Flight-Finder-Mobile)
 
 </div>
 
@@ -24,6 +24,47 @@ Flight Finder è un'applicazione web per esplorare viaggi con **date fisse o fle
 L'idea nasce da una domanda pratica: *dove posso andare, rispettando il mio budget e gli orari che ho a disposizione?* Il motore combina le tratte, mostra l'avanzamento e conserva i risultati, così puoi confrontare le alternative e ricontrollare il prezzo prima di aprire l'offerta su Google Flights.
 
 > **Scegli tu da dove partire.** Puoi cercare dagli aeroporti italiani e internazionali presenti nel catalogo, selezionandoli per nome, città o codice IATA. **Venezia (VCE) e Treviso (TSF) sono soltanto i valori precompilati per comodità dell'autore: puoi rimuoverli e sostituirli.** Non sono un vincolo del motore.
+
+## Anteprima
+
+Riesci a partire venerdì dopo il lavoro e rientrare domenica? Imposta gli orari e confronta quanto tempo ti resta a destinazione per ciascuna tariffa.
+
+<table>
+  <tr>
+    <th width="50%">Ricerca per il weekend</th>
+    <th width="50%">Confronto dei viaggi</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/search.png"><img src="docs/screenshots/search.png" width="460" alt="Date flessibili con partenza il venerdì, ritorno la domenica e due notti fuori"></a></td>
+    <td><a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" width="460" alt="Risultati a confronto per prezzo più basso e maggior tempo a destinazione"></a></td>
+  </tr>
+  <tr>
+    <th width="50%">Destinazioni</th>
+    <th width="50%">Dettagli dei voli</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/destinations.png"><img src="docs/screenshots/destinations.png" width="460" alt="Schede delle mete con aeroporto, prezzo e numero di opzioni"></a></td>
+    <td><a href="docs/screenshots/trips.png"><img src="docs/screenshots/trips.png" width="460" alt="Orari, aeroporti e prezzi di andata e ritorno in tema scuro"></a></td>
+  </tr>
+</table>
+
+*Seleziona una schermata per ingrandirla. I prezzi provengono da ricerche salvate e possono essere cambiati.*
+
+<details>
+<summary><strong>Tema scuro e andamento dei prezzi</strong></summary>
+
+<table>
+  <tr>
+    <th width="50%">Tema scuro</th>
+    <th width="50%">Andamento dei prezzi</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/dark.png"><img src="docs/screenshots/dark.png" width="460" alt="Confronto tra destinazioni e filtri di prezzo in tema scuro"></a></td>
+    <td><a href="docs/screenshots/price.png"><img src="docs/screenshots/price.png" width="460" alt="Grafico e fascia di prezzo abituale di un volo da Venezia a Napoli"></a></td>
+  </tr>
+</table>
+
+</details>
 
 ## Funzionalità
 
@@ -51,8 +92,7 @@ La scelta libera delle origini e la copertura di **Ovunque** sono due cose diver
 
 - Aeroporti cercabili per nome, città o codice IATA; fino a 10 origini e 200
   destinazioni. Origini precompilate: Venezia e Treviso, modificabili.
-- Destinazione anche per paese: scrivendo "Spagna" si aggiungono in un colpo
-  tutti i suoi aeroporti collegati alle origini scelte.
+- Scrivi un Paese e scegli il catalogo voli oppure estendi la ricerca ai codici IATA disponibili. Puoi controllare gli aeroporti inclusi prima di avviare la ricerca. Alcuni scali potrebbero non avere voli di linea.
 - Destinazioni candidate complete oppure gruppi come Europa, mare, city break
   e lungo raggio, recuperati dalla ricerca precedente.
 - Date fisse: una partenza e, per l’A/R, un ritorno esatti. Giorni della
@@ -112,7 +152,7 @@ Con una ricerca incompleta sono esplicitamente parziali.
 
 1. **Scegli le origini** e le destinazioni, oppure lascia la meta su **Ovunque**.
 2. **Imposta le date**, il tipo di viaggio e i vincoli che contano per te.
-3. **Controlla il piano**: prima dell'avvio vedi combinazioni e massimo di richieste previste.
+3. **Avvia la ricerca** e segui i progressi.
 4. **Esplora i risultati** mentre arrivano, confrontandoli per prezzo, durata e tempo a destinazione.
 5. **Ricontrolla il viaggio scelto**, apri l'offerta su Google Flights oppure esporta i risultati in PDF.
 
@@ -153,6 +193,8 @@ Le variabili d'ambiente sono opzionali. Per la configurazione locale puoi partir
 | `FLASK_DEBUG` | Reload di sviluppo con valore `1`; disattivalo con `0`. |
 | `LOG_LEVEL` | Livello dei log, per esempio `INFO` o `DEBUG`. |
 | `FLIGHT_FINDER_CACHE_DIR` | Directory dei dati locali; il database predefinito è `.cache/weekends.sqlite3`. |
+| `FLIGHT_FINDER_GOOGLE_CONCURRENCY` | Richieste contemporanee (1–3, valore iniziale 2). |
+| `FLIGHT_FINDER_GOOGLE_MAX_RATE` | Richieste massime al secondo (0,1–10, valore iniziale 4). |
 | `FLIGHT_FINDER_GOOGLE_INTERVAL` | Pausa dopo ogni risposta, da `0.3` a `10` secondi; predefinita `0.3`. |
 
 ## Architettura
@@ -266,7 +308,6 @@ complessivo dei cataloghi disponibili. La copertura è **non esaustiva**, anche
 per rotte nuove o con scalo. Le destinazioni esplicite permettono di cercare
 fuori dal bacino. Non scartiamo una rotta solo perché assente da una tabella.
 
-Prima dell’avvio mostriamo il numero di combinazioni e un massimo di richieste.
 Ogni volo viene cercato una volta sola, anche se serve a più durate di
 soggiorno, e i ritorni solo dove un’andata rientra nel budget. Una richiesta
 a Google porta fino a **10 aeroporti per lato**: per i voli diretti la pagina
@@ -290,12 +331,7 @@ comprende il biglietto unico, e può essere un altro.
 
 Uno scalo è accettato se Google non lo segnala come self-transfer: i biglietti
 unici arrivano senza alcun contrassegno, e chi non accetta il self-transfer
-chiede anche a Google di nasconderlo. Tutte le modalità
-usano lo stesso worker seriale, la stessa cache di cinque minuti e lo stesso
-intervallo: **0,3 secondi dopo ogni risposta**, configurabile fra 0,3 e 10 con
-`FLIGHT_FINDER_GOOGLE_INTERVAL`. La connessione con Google viene riusata fra
-una ricerca e l'altra. Si aggiungono i tempi di risposta e gli
-errori di rete: non è una garanzia di durata o di assenza di blocchi.
+chiede anche a Google di nasconderlo. Per impostazione predefinita il motore esegue al massimo due richieste in parallelo e ne avvia fino a quattro al secondo. Conserva i prezzi per cinque minuti e rallenta dopo errori ripetuti. Una risposta illeggibile equivale a una verifica incompleta.
 
 Google vende i voli fino a 330 giorni da oggi e rifiuta le date successive:
 la ricerca le salta e lo segnala a fine lavoro.
