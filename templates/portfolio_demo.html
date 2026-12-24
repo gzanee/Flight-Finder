@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flight Finder · Portfolio demo</title>
+  <style>
+    :root{color-scheme:dark;--bg:#101424;--panel:#1b2236;--line:#303a50;--text:#eef2ff;--muted:#aab7cf;--accent:#a5b4fc}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}
+    main{max-width:1060px;margin:auto;padding:40px 24px 56px}header{margin-bottom:24px}
+    h1{font-size:clamp(29px,5vw,46px);letter-spacing:-.05em;line-height:1.12;margin:9px 0}
+    h2{font-size:19px;margin:26px 0 12px}p{margin:5px 0;color:var(--muted)}
+    .tag{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+    .notice{border-left:3px solid var(--accent);padding:10px 15px;background:#1a2134;margin:18px 0;color:var(--muted)}
+    form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:end;background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:17px}
+    label{display:grid;gap:6px;color:var(--muted);font-size:12px}
+    input,select,button{width:100%;height:42px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);padding:0 10px;font:inherit}
+    button{background:#a5b4fc;color:#13162a;border:0;font-weight:650;cursor:pointer}
+    a{color:var(--accent)}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #c7d2fe;outline-offset:3px}
+    .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:12px}
+    .card{padding:18px;border:1px solid var(--line);background:var(--panel);border-radius:13px}
+    .card strong{display:block;font-size:30px;letter-spacing:-.045em}.card small{color:var(--muted)}
+    .route{font-weight:600}.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:13px}
+    table{width:100%;border-collapse:collapse;min-width:570px;text-align:left;background:var(--panel)}
+    th,td{padding:13px 15px;border-bottom:1px solid var(--line)}th{font-size:12px;color:var(--muted)}tr:last-child td{border-bottom:0}
+    .meta{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+    footer{margin-top:24px;color:var(--muted);font-size:13px}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="tag">Flight Finder · Portfolio demo</div>
+    <h1>Find the trip that fits your time.</h1>
+    <p>Compare saved flight options by price, route and time at your destination.</p>
+  </header>
+  <div class="notice"><strong>Offline sample data.</strong> The real result-browser logic runs on
+    illustrative flights. Prices and times are not bookable offers. No live search or provider calls.</div>
+  <form method="get">
+    <label>From
+      <select name="origin">
+        <option value="">All origins</option>
+        {% for airport in result.facets.origins %}
+        <option value="{{ airport }}" {% if args.get('origin') == airport %}selected{% endif %}>{{ airport }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>To
+      <select name="destination">
+        <option value="">All destinations</option>
+        {% for airport in result.facets.destinations %}
+        <option value="{{ airport }}" {% if args.get('destination') == airport %}selected{% endif %}>{{ airport }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Max price (€)<input type="number" min="0" step="1" name="max_price" placeholder="Any" value="{{ args.get('max_price', '') }}"></label>
+    <label>Min time away (h)<input type="number" min="0" step="1" name="min_hours" placeholder="Any" value="{{ args.get('min_hours', '') }}"></label>
+    <label>Sort by
+      <select name="sort">
+        {% for key, caption in sorts.items() %}
+        <option value="{{ key }}" {% if sort == key %}selected{% endif %}>{{ caption }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit">Compare</button>
+  </form>
+  <div class="meta"><h2>Trip recommendations</h2><a href="/">Reset filters</a></div>
+  {% if result.recommendations %}
+  <div class="cards">
+    {% for key, label in [('cheapest','Cheapest trip'),('longest','Most time away'),('balanced','Best trade-off')] %}
+      {% set trip = result.recommendations.get(key) %}
+      <article class="card">
+        <small>{{ label }}</small>
+        {% if trip %}
+        <strong>€{{ trip.price|round(0)|int }}</strong>
+        <div class="route">{{ trip.origin }} → {{ trip.destination }}</div>
+        <p>{{ (trip.useful_minutes / 60)|round(1) }} hours away</p>
+        {% if key == 'balanced' %}
+        <small>+€{{ trip.extra_price|round(0)|int }} · +{{ (trip.extra_minutes / 60)|round(1) }} hours vs. cheapest</small>
+        {% endif %}
+        {% else %}
+        <p>No qualifying trade-off among these trips.</p>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </div>
+  {% else %}
+    <p>No trips match your filters. Try increasing the budget or resetting.</p>
+  {% endif %}
+  <div class="meta"><h2>Saved flight options</h2><p>{{ result.filtered_count }} of {{ result.result_count }} trips</p></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Route</th><th>Outbound · Mar 12</th><th>Return · Mar 14</th><th>Time away</th><th>Total</th></tr></thead>
+      <tbody>
+        {% for trip in result.results %}
+          {% set outbound = trip.outbound.segments[0] %}
+          {% set inbound = trip.inbound.segments[0] %}
+          <tr>
+            <td class="route">{{ outbound.from_code }} → {{ outbound.to_code }}</td>
+            <td>{{ outbound.departure[11:16] }} – {{ outbound.arrival[11:16] }}</td>
+            <td>{{ inbound.departure[11:16] }} – {{ inbound.arrival[11:16] }}</td>
+            <td>{{ (trip.useful_minutes / 60)|round(1) }} h</td>
+            <td>€{{ trip.price|round(0)|int }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5">No matching flights.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <footer>
+    This simplified view uses <code>flightcore/result_browser.py</code> from the project.
+    The full app includes live search, saved jobs, flexible dates, destination groups and PDF export.
+    <a href="https://github.com/gzanee/Flight-Finder">Explore the repository and full interface screenshots.</a>
+  </footer>
+</main>
+</body>
+</html>
