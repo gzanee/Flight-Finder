@@ -11,6 +11,8 @@ e `/weekends` reindirizzano a `/`. Nessuna modalità usa un secondo motore.
 - `POST /api/search/jobs/<id>/cancel`: ferma dopo la richiesta in corso.
 - `POST /api/search/jobs/<id>/resume`: riprende dal progresso salvato.
 - `POST /api/search/jobs/<id>/results/<result_id>/recheck`: prezzi freschi degli stessi voli.
+- `POST /api/search/jobs/<id>/results/<result_id>/price-insights/legs`: andamento
+  dei prezzi di Google per andata e ritorno, separatamente (vedi sotto).
 
 Tutti gli indirizzi `/api/flexible/*` corrispondenti sono alias sullo stesso
 manager, database, worker e limitatore.
@@ -124,14 +126,15 @@ voli mostrati. Se un solo biglietto A/R con la stessa andata costa meno,
 `round_trip_from` riporta quel prezzo "da": è solo un'indicazione, perché il
 ritorno che comprende può essere un altro. La risposta include `current`, `issues`,
 `empty_searches`, `unverified`, `result_count` e `results` (pagine da 50).
-Parametri GET: `offset` e `sort=price|useful|duration|departure`.
+Parametri GET: `offset` e `sort=price|useful|duration|departure|deal`.
 
 La consultazione ammette anche filtri sui soli risultati salvati:
 `max_price` (totale EUR), `min_hours`, `origin`, `destination` (uno o più IATA
 separati da virgole, ad esempio `LGW,LTN,STN` per Londra), `airline`
 (codice IATA, deve coincidere su ogni segmento), `home_before` (HH:MM entro
-il giorno di partenza del ritorno) ed `exclude` (destinazioni IATA separate
-da virgole). Nessuno di questi parametri avvia chiamate a Google. Numeri non
+il giorno di partenza del ritorno), `exclude` (destinazioni IATA separate
+da virgole) e `deal` (`low`: solo prezzi bassi secondo Google; `not_high`:
+bassi o nella norma; esclude i viaggi senza un giudizio di Google verificato). Nessuno di questi parametri avvia chiamate a Google. Numeri non
 finiti, negativi, codici e orari malformati restituiscono 400.
 
 `result_count` resta il totale disponibile; `filtered_count` conta i viaggi
@@ -184,6 +187,56 @@ misura solo il tempo fra i due voli, senza sottrarre quel trasferimento.
 diretta della compagnia. `airline_verified` è false. Bagagli/classe sono
 filtri del confronto; sconti di abbonamenti personali non vengono applicati.
 
+## Andamento dei prezzi di Google
+
+Dopo la ricerca, prima del confronto con il biglietto A/R, il worker chiede a
+Google l'andamento dei prezzi (Price Insights) di ogni tratta e coppia di date:
+prima il viaggio più economico di ogni destinazione, poi le altre date e origini
+allo stesso prezzo, poi le date più economiche delle altre tratte e infine il
+resto per prezzo, al massimo 150 richieste (2 insieme), con la stessa gestione di errori, blocchi e
+ritmo delle altre richieste. Google lo pubblica nello slot 5 del blocco `ds:1`
+solo per una ricerca senza fasce orarie, senza "nascondi biglietti separati" e
+senza bagagli: la richiesta porta solo aeroporti, date, viaggiatori, classe,
+valuta, scali massimi ed esclusione della tariffa base. Con bagaglio incluso
+nel prezzo non si chiede nulla. Le risposte restano nel lavoro e, per un'ora,
+nella memoria del processo.
+
+Ogni viaggio espone `price_insight`. Con `status: "available"` contiene il
+giudizio di Google: `level` (`low`, `typical`, `high`), `price` (il prezzo
+valutato da Google), `typical`, `low`–`high` (fascia abituale), `difference`
+(quanto in meno del solito, solo se Google lo dichiara, altrimenti null) e
+`checked_at`. Il giudizio vale per il viaggio solo se tutte queste condizioni
+sono vere:
+
+1. andata e ritorno usano gli stessi aeroporti (un unico biglietto A/R
+   possibile); in sola andata è la ricerca del singolo volo;
+2. la risposta di Google riguarda gli stessi aeroporti (slot 1) e le stesse
+   date (token dello slot 12);
+3. il volo di andata del viaggio è tra i risultati A/R di Google;
+4. il prezzo di Google per quel volo, il prezzo attuale della ricerca secondo
+   Google e il prezzo del viaggio coincidono.
+
+Altrimenti `status` è `unavailable` e `reason` spiega perché: `pending`
+(richiesta in corso), `not_checked` (oltre il limite o Google non ha
+risposto), `no_data` (Google non pubblica l'andamento per questa ricerca),
+`baggage`, `route` (aeroporti diversi fra andata e ritorno), `mismatch`
+(risposta per altri aeroporti o date), `flight_not_found`, `price_differs`.
+Nessun livello viene mai stimato. Quando Google ha risposto, `google` riporta
+comunque i suoi dati sulla ricerca (non sul viaggio) e, per `price_differs`,
+`google_price_of_flights`. I viaggi della pagina visibile includono anche
+`history`: punti `[millisecondi UTC, prezzo]` della cronologia di Google
+(circa due mesi, uno al giorno). Lo stesso `price_insight`, senza cronologia,
+compare in `groups[].cheapest`.
+
+`sort=deal` ordina per livello di Google (basso, nella norma, alto, poi i
+viaggi senza giudizio), poi per risparmio rispetto al prezzo abituale di
+Google, poi per prezzo.
+
+`POST .../price-insights/legs` chiede a Google l'andamento di andata e ritorno
+come due ricerche di sola andata e risponde `{"outbound": ..., "inbound": ...}`
+con la stessa forma di `price_insight` e la cronologia. Le risposte restano
+nel lavoro: una seconda richiesta non chiama Google. 503 se Google blocca.
+
 ## Ricontrollo e ripresa
 
 Il ricontrollo cerca lo stesso numero volo, aeroporti, date e orari su una o
@@ -196,13 +249,70 @@ Il database locale è `.cache/weekends.sqlite3`. I lavori della versione
 precedente si caricano con i nuovi campi ai valori di default. Il riavvio
 richiede Riprendi. C’è un solo worker per processo per tutte le modalità.
 
-Le richieste sono seriali con 0,3 secondi dopo ogni risposta; l’ambiente
-`FLIGHT_FINDER_GOOGLE_INTERVAL` permette da 0,3 a 10 secondi. Cache 5 minuti;
-max 2 retry per errori di rete. HTTP 403/429 ferma e attiva una pausa di 15
-minuti. Una risposta sconosciuta non equivale a zero voli.
+Al massimo 2 richieste a Google sono in corso insieme, ciascuna sulla sua
+connessione e con 0,3 secondi di pausa dopo ogni sua risposta, e non partono
+più di 4 richieste al secondo in tutto. `FLIGHT_FINDER_GOOGLE_CONCURRENCY`
+(1–3; 1 = seriale), `FLIGHT_FINDER_GOOGLE_MAX_RATE` (0,1–10 al secondo) e
+`FLIGHT_FINDER_GOOGLE_INTERVAL` (0,3–10 secondi) li cambiano. Misurato il
+16/12/2026: su 100 ricerche uguali 2 richieste insieme sono circa 2,5 volte più
+veloci senza più errori, 3 non migliorano, con 5 Google risponde con la sua home
+page invece dei risultati. Sulla ricerca completa (VCE+TSF, gennaio, ovunque) il
+tempo reale è sceso da 68 a 35 minuti in una giornata normale: i periodi di
+errori temporanei di Google restano il limite. In una giornata con molti errori
+(16/12/2026 pomeriggio, 30-50% delle risposte) la stessa ricerca non si è
+conclusa nemmeno in 75 minuti al ritmo della ricerca seriale.
+Le richieste di un passaggio partono in anticipo (3 per richiesta in corso, così
+una richiesta in attesa di riprovare non occupa una connessione) ma i risultati
+si usano in ordine: il cursore salvato conta solo quelli usati, così Ferma e
+Riprendi restano esatti (le richieste già partite oltre il cursore si rifanno).
+Mentre si cerca un venerdì partono già le andate del successivo, e durante
+l'andamento dei prezzi i confronti con il biglietto A/R: la stessa pagina chiesta
+due volte insieme parte una sola volta, e una pagina presa in anticipo vale 15
+minuti; ha un solo tentativo (se fallisce, la richiede il suo turno).
+
+La frequenza si adatta alle risposte: se 8 delle ultime 20 sono errori di
+Google si dimezza (al massimo ogni 5 secondi, non sotto 1 richiesta al secondo,
+il ritmo della ricerca seriale); finché al massimo 3 delle ultime 20 falliscono
+risale di 0,25 al secondo fino al limite. Se 14 delle ultime 20 prime richieste
+di pagine non già in errore falliscono (errore di Google o pagina senza dati),
+tutte le richieste aspettano 30 secondi: il 16/12/2026 le prime richieste
+fallivano l'11% delle volte, il 50-90% nei periodi di errori di Google.
+Una richiesta che Google continua a rifiutare (errore temporaneo dopo i 5
+tentativi, o pagina senza dati due volte) si richiede dopo 30 e poi 60 secondi,
+con gli stessi tentativi, mentre le altre del passaggio proseguono; solo se
+fallisce ancora la ricerca si interrompe. Ferma durante l'attesa la chiude
+subito.
+
+Cache 5 minuti (15 per le pagine prese in anticipo); max 2 retry per errori di
+rete; gli errori temporanei di Google si ritentano fino a 5 volte con attesa
+crescente. Una pagina senza dati voli o non leggibile (Google, sotto carico,
+risponde con la home page) si richiede una volta, fermando per 2 secondi tutte
+le richieste; se si ripete, vale la richiesta differita descritta sopra. HTTP
+403/429 ferma e attiva una pausa di 15 minuti. Una risposta sconosciuta non
+equivale a zero voli.
+
+Da un IP europeo Google chiede il consenso ai cookie. L'app rifiuta tutto una
+volta e riusa i cookie salvati finché Google li accetta (al massimo 13 mesi).
+Se Google mostra comunque la pagina di consenso, i cookie vengono rinnovati una
+sola volta e la richiesta ripetuta; una seconda pagina di consenso, o un
+rinnovo non riuscito, ferma la ricerca (`blocked`) con un messaggio esplicito.
+La nuova pagina di consenso di Google, fatta in JavaScript, non si può
+rifiutare in automatico: l'app non accetta mai al posto dell'utente. Una pagina
+di consenso non vale mai come zero voli; il conteggio è in
+`requests.consent_pages`.
+
+Ogni lavoro registra in `metrics` l'ultima esecuzione: `seconds`,
+`first_result_seconds`, durata delle fasi (`phases`) e richieste a Google
+(`requests`: `http`, `google_retries`, `unreadable`, `network_retries`,
+`blocked`, `http_errors`, `slow_downs`, `global_pauses`, `consent_pages`, `shared` = richieste
+uguali servite da una sola, e `lowest_rate`, la frequenza più bassa raggiunta
+dal processo).
+
+Una ricerca A/R senza voli (Google risponde con una coppia di aeroporti per
+tratta e date alternative) conta come zero voli, non come pagina illeggibile.
 
 Errori HTTP: 400 parametri invalidi, 404 lavoro assente, 409 lavoro attivo o
-ripresa non consentita, 503 ricontrollo non disponibile.
+ripresa non consentita, 503 ricontrollo o andamento delle tratte non disponibile.
 
 ## Indirizzi precedenti e utilità
 

@@ -438,6 +438,20 @@ def test_empty_response_for_another_route_is_not_accepted():
         )
 
 
+def test_return_search_with_no_flights_is_empty_not_unreadable():
+    """Google answers a return search it has nothing for with one pair per leg."""
+    payload = null_results_payload("VCE", "TLV")
+    there = payload[1][0]
+    payload[1] = [there, [there[1], there[0]]]
+    html = shopping_html(payload)
+    assert decode(html, request_spec(), "", legs=2) == ([], 0)
+    with pytest.raises(LiveUnavailable):  # a one-way search has a single pair
+        decode(html, request_spec(), "")
+    payload[1] = [there]
+    with pytest.raises(LiveUnavailable):  # a return search lacking its second leg
+        decode(shopping_html(payload), request_spec(), "", legs=2)
+
+
 def test_absent_groups_without_search_metadata_are_not_assumed_empty():
     with pytest.raises(LiveUnavailable):
         decode(shopping_html([None] * 24), request_spec(), "")
@@ -526,13 +540,15 @@ def test_live_decoder_worker_continues_after_empty_destinations(tmp_path, monkey
     jid = manager.create(r, build_plan(r, {}))
     manager.run(jid)
     job = manager.public(jid)
-    assert job["status"] == "complete" and job["completed"] == job["total"] == 4
+    # Two searches, then per route one price-insights and one return-ticket request.
+    assert job["status"] == "complete" and job["completed"] == job["total"] == 2 + 2 + 2
     assert job["empty_searches"] == 2 and job["result_count"] == 2
     # Both origins and both destinations share one request; only Barcelona,
     # where an outbound was found, is asked for a return.
-    # Then the cheapest trip of each of the two routes is compared with a return ticket.
+    # Then, for the cheapest trip of each of the two routes, Google's price
+    # insights and the comparison with a return ticket: two requests each.
     assert calls[:2] == [(("VCE", "TSF"), ("ADB", "BCN")), (("BCN",), ("VCE", "TSF"))]
-    assert len(calls) == 4
+    assert len(calls) == 2 + 2 + 2
     assert all(p["outbound"]["segments"][-1]["to_code"] == "BCN" for p in job["results"])
 
 
@@ -556,7 +572,8 @@ def test_returns_share_one_request_but_only_wanted_routes_become_trips(tmp_path,
     jid = manager.create(r, plan)
     manager.run(jid)
     assert calls[:2] == [(("VCE", "TSF"), ("BCN", "MAD")), (("BCN", "MAD"), ("VCE", "TSF"))]
-    assert plan["searches_upper_bound"] == 2 and len(calls) == 2 + 2  # plus two comparisons
+    # Plus, per route, one price-insights request and one return-ticket comparison.
+    assert plan["searches_upper_bound"] == 2 and len(calls) == 2 + 2 + 2
     trips = manager.get(jid)["results"].values()
     # Barcelona-Treviso was priced with the group, but nobody flew out of Treviso to Barcelona.
     assert sorted(
@@ -684,6 +701,8 @@ class FakeLive:
         self.remove = False
         self.round_trip_calls = []
         self.round_trip_fares = {}
+        self.insight_calls = []
+        self.insight_records = {}
 
     def search(self, origin, destination, day, request, inbound=False, fresh=False):
         self.calls.append((origin, destination, day, inbound, fresh))
@@ -695,6 +714,12 @@ class FakeLive:
     def round_trip(self, origin, destination, out, back, request):
         self.round_trip_calls.append((origin, destination, out, back))
         return self.round_trip_fares
+
+    def price_insights(self, legs, request):
+        self.insight_calls.append(tuple(legs))
+        if self.block:
+            raise LiveBlocked("Google limitato")
+        return self.insight_records.get(tuple(legs))
 
     def search_many(self, origins, destinations, day, request, inbound=False, fresh=False):
         return {
@@ -718,7 +743,9 @@ def test_job_persists_complete_pairs_and_sums_both_prices(tmp_path):
     m, live, jid = make_manager(tmp_path)
     m.run(jid)
     result = m.public(jid)
-    assert result["status"] == "complete" and result["completed"] == result["total"] == 3
+    # Two legs, Google's price insights, the return-ticket comparison.
+    assert result["status"] == "complete" and result["completed"] == result["total"] == 4
+    assert live.insight_calls == [(("VCE", "BCN", "2026-10-02"), ("BCN", "VCE", "2026-10-04"))]
     assert live.round_trip_calls == [("VCE", "BCN", "2026-10-02", "2026-10-04")]
     assert result["eta_seconds"] == 0 and "outbound" not in result
     assert result["results"][0]["price"] == 60
@@ -755,12 +782,11 @@ def test_each_leg_is_priced_once_across_overlapping_stays(tmp_path):
     assert {c[2] for c in live.calls if c[3]} == {f"2026-10-0{d}" for d in range(3, 9)}
     # 15 date pairs x 2 destinations x 2 origins, each with one flight per leg.
     assert job["status"] == "complete" and job["result_count"] == 60
-    assert job["completed"] == job["total"] == 12 + 60 and m.get(jid)["outbound"] == {}
-    # One comparison per route and pair of dates: each route's cheapest dates first.
+    # Plus 60 price-insights requests and 60 comparisons, one per route and dates.
+    assert job["completed"] == job["total"] == 12 + 60 + 60 and m.get(jid)["outbound"] == {}
+    # One comparison per route and pair of dates: each destination's cheapest trip first.
     assert len(set(live.round_trip_calls)) == 60
-    assert {call[:2] for call in live.round_trip_calls[:4]} == {
-        (o, d) for o in ("VCE", "TSF") for d in ("BCN", "MAD")
-    }
+    assert {call[1] for call in live.round_trip_calls[:2]} == {"BCN", "MAD"}
     assert sorted({trip["nights"] for trip in m.get(jid)["results"].values()}) == [2, 3, 4]
 
 
@@ -782,7 +808,7 @@ def test_wide_search_with_connections_prices_direct_flights_first(tmp_path):
     # Two grouped non-stop searches, then each route on its own with connections.
     assert seen[:2] == [(2, 6, 0), (6, 2, 0)] and set(seen[2:]) == {(1, 1, 2)}
     job = m.public(jid)
-    assert job["status"] == "complete" and job["completed"] == job["total"] == 26 + 12
+    assert job["status"] == "complete" and job["completed"] == job["total"] == 26 + 12 + 12
     assert job["result_count"] == 12
 
 
@@ -851,8 +877,13 @@ def test_round_trip_page_gives_the_from_price_of_each_outbound(monkeypatch):
         ("BCN", "VCE", "2026-10-04"),
     ]
     assert (legs[0].earliest_departure_hour, legs[1].earliest_departure_hour) == (18, 6)
-    monkeypatch.setattr(live, "_fetch", lambda query: "<html>captcha</html>")
-    assert live.round_trip("VCE", "BCN", "2026-10-02", "2026-10-04", r) is None
+    # Kept for the rest of the search: asked once.
+    assert live.round_trip("VCE", "BCN", "2026-10-02", "2026-10-04", r) == fares
+    assert len(seen) == 1
+    unreadable = LiveQuotes()
+    monkeypatch.setattr(unreadable, "_fetch", lambda query: "<html>captcha</html>")
+    monkeypatch.setattr("flightcore.live_quotes.time.sleep", lambda _seconds: None)
+    assert unreadable.round_trip("VCE", "BCN", "2026-10-02", "2026-10-04", r) is None
 
 
 def test_dates_google_does_not_sell_yet_are_left_out_and_reported(tmp_path):
@@ -925,7 +956,8 @@ def test_job_saved_by_the_previous_engine_searches_again_and_keeps_results(tmp_p
     m.resume(jid)
     m.run(jid)
     result = m.public(jid)
-    assert result["status"] == "complete" and result["completed"] == result["total"] == 2
+    # Insights Google could not give are asked again; the comparison was kept.
+    assert result["status"] == "complete" and result["completed"] == result["total"] == 3
     assert result["result_count"] == 1 and len(live.calls) == 4 and "tasks" not in result["plan"]
 
 
@@ -1125,3 +1157,21 @@ def test_round_trip_link_opens_one_google_search_for_both_dates():
     url = round_trip_url(combine(quote(), returning(), r), r)
     assert url.startswith("https://www.google.com/travel/flights")
     assert round_trip_url({"inbound": None}, r) is None
+
+
+def test_page_without_data_is_asked_once_more(monkeypatch):
+    monkeypatch.setattr("flightcore.live_quotes.time.sleep", lambda _seconds: None)
+    live = LiveQuotes()
+    pages = ["<html>no data block</html>", shopping_html(null_results_payload())]
+    monkeypatch.setattr(live, "_fetch", lambda _query: pages.pop(0))
+    assert live.search("VCE", "ADB", "2026-09-18", request_spec())["empty"] is True
+    assert not pages and live.stats["unreadable"] == 1
+
+
+def test_two_pages_without_data_are_still_an_error(monkeypatch):
+    monkeypatch.setattr("flightcore.live_quotes.time.sleep", lambda _seconds: None)
+    live = LiveQuotes()
+    monkeypatch.setattr(live, "_fetch", lambda _query: "<html>no data block</html>")
+    with pytest.raises(LiveUnavailable, match="senza dati voli"):
+        live.search("VCE", "ADB", "2026-09-18", request_spec())
+    assert live.stats["unreadable"] == 2

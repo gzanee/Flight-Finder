@@ -434,7 +434,29 @@ body.has-results .portal { width: min(calc(var(--ct-layout-container-wide) + var
 .price-age { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--ct-space-gap-2xs); font: var(--ct-typography-footnote); color: var(--ct-color-text-secondary); }
 .recheck-output { font: var(--ct-typography-footnote); color: var(--ct-color-text-secondary); }
 .recheck-output:empty { display: none; }
+
+/* Google price insights: status dot + words next to the price, history in a disclosure. */
+.price-insight { display: grid; justify-items: end; gap: var(--ct-space-gap-2xs); margin: 0; font: var(--ct-typography-footnote); color: var(--ct-color-text-secondary); text-align: end; }
+.price-insight__level { display: inline-flex; align-items: center; gap: var(--ct-space-gap-xs); font: var(--ct-typography-subhead-semibold); }
+.price-insight__level .ct-status-dot { width: var(--ct-size-icon-xs); height: var(--ct-size-icon-xs); padding: 0; vertical-align: 0; }
+.price-insight--none { display: block; }
+.destination-card .price-insight { grid-column: 1 / -1; justify-items: start; text-align: start; }
+.trip-list--compact .price-insight__detail { display: none; }
+.price-insight-panel > summary { min-height: auto; padding: var(--ct-space-inset-sm) 0; font: var(--ct-typography-subhead-semibold); color: var(--ct-color-text-link); }
+.price-insight-panel .ct-disclosure__body { display: grid; gap: var(--ct-space-gap-sm); max-width: none; padding-bottom: var(--ct-space-inset-md); font: var(--ct-typography-subhead); }
+.price-insight-panel .ct-disclosure__body p { margin: 0; }
+.price-insight-panel .price-insight { justify-items: start; text-align: start; }
+.price-insight-source { font: var(--ct-typography-footnote); }
+.price-history { --h: var(--ct-size-1600); margin: 0; }
+.price-history__axis { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ct-space-gap-xs) var(--ct-space-gap-md); font: var(--ct-typography-footnote); font-variant-numeric: tabular-nums; }
+.leg-insights-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-gap-md); }
+.leg-insights { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: var(--ct-space-gap-lg); }
+.leg-insights:empty { display: none; }
+.leg-insight { display: grid; align-content: start; gap: var(--ct-space-gap-sm); padding-top: var(--ct-space-gap-sm); border-top: var(--ct-border-width-hairline) solid var(--ct-color-border-subtle); }
+.leg-insight h4 { margin: 0; font: var(--ct-typography-label-caps-small); letter-spacing: var(--ct-typography-label-caps-small-letter-spacing); text-transform: uppercase; color: var(--ct-color-text-secondary); }
+.trip-list--compact .price-insight-panel { display: none; }
 @media (max-width: 719px) {
+  .price-insight { justify-items: start; text-align: start; }
   .trip-side > * { grid-column: 1 / -1; }
   .trip-side > .trip-price { grid-column: 1; }
   .trip-side > .trip-offer { grid-column: 2; grid-row: 1; }

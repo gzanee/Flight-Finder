@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sqlite3
 import sys
 import threading
 from datetime import date, timedelta
@@ -207,6 +208,13 @@ def api_clear_cache():
     live = flexible_api.manager.live
     with live._lock:
         live._cache.clear()
+        live._insights.clear()
+        live._round_trips.clear()
+        try:
+            if live._store:
+                live._store.clear()
+        except (OSError, sqlite3.Error):
+            return jsonify(success=False, message="Cache error"), 503
     return jsonify(success=True, message=i18n.translate("Cache prezzi svuotata."))
 
 

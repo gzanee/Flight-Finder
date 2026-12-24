@@ -25,7 +25,10 @@ let jobId = null, pollTimer = null, offset = 0, rendering = '';
 let restorePending = true, rechecking = false, pollSequence = 0;
 let airportLabels = {};
 let resultView = null, resultJob = null, focusResult = '', filterTimer;
-const filterFields = {max_price:'filter-price',min_hours:'filter-hours',origin:'filter-origin',destination:'filter-destination',airline:'filter-airline',home_before:'filter-home'};
+const filterFields = {max_price:'filter-price',min_hours:'filter-hours',origin:'filter-origin',destination:'filter-destination',airline:'filter-airline',home_before:'filter-home',deal:'filter-deal'};
+// Google price insights: which detail panels are open and the legs already asked,
+// kept across the re-renders of a running search.
+const openInsights = new Set(), legInsights = new Map();
 function resultQuery() {
   const params = new URLSearchParams({sort:$('result-sort').value,offset});
   for (const [key,id] of Object.entries(filterFields)) if ($(id).value && !$(id).disabled) params.set(key,$(id).value);
@@ -117,6 +120,15 @@ function renderAirports(kind) {
   $(kind+'-chips').innerHTML = [...selectedAirports[kind]].map(([code,name]) => name.codes
     ? `<button type="button" class="ct-chip ct-chip--input airport-chip" data-code="${escapeHTML(code)}" aria-label="${tr('Rimuovi','Remove')} ${escapeHTML(name.name)}" title="${escapeHTML(name.cities.join(', '))}"><img class="flag" src="/static/flags/${escapeHTML(name.country)}.png" alt="" width="20" height="15"><strong>${escapeHTML(name.name)}</strong><span class="ct-tag">${name.codes.length} ${tr('aeroporti','airports')}</span>${icon('x-circle')}</button>`
     : `<button type="button" class="ct-chip ct-chip--input airport-chip" data-code="${escapeHTML(code)}" aria-label="${tr('Rimuovi','Remove')} ${escapeHTML(name)}"><strong>${escapeHTML(name)}</strong>${name === code ? '' : `<span class="ct-tag">${escapeHTML(code)}</span>`}${icon('x-circle')}</button>`).join('');
+  if (kind === 'destinations') {
+    const groups = [...selectedAirports.destinations.values()].filter(item => item.codes);
+    $('country-preview').hidden = !groups.length;
+    $('country-list').replaceChildren(...groups.map(group => {
+      const row = document.createElement('p');
+      row.textContent = group.name + ' · ' + group.cities.join(', ');
+      return row;
+    }));
+  }
 }
 const destinationCodes = () => [...new Set([...selectedAirports.destinations].flatMap(([code,name]) => name.codes || [code]))];
 function addCountry(hit) {
@@ -124,17 +136,33 @@ function addCountry(hit) {
   if (new Set([...destinationCodes(), ...codes]).size > 200) return error(tr('Hai raggiunto il numero massimo di aeroporti.','You have reached the maximum number of airports.'));
   const map = selectedAirports.destinations;
   codes.forEach(code => map.delete(code));  // the country already includes them
-  map.set('@'+hit.country, {name:hit.city, country:hit.country, codes, cities:hit.airports.map(a => a.city)});
+  map.set('@'+hit.country, {name:hit.city, country:hit.country, codes, cities:hit.airports.map(a => a.city + ' (' + a.code + ')')});
   renderAirports('destinations');
 }
 function addAirport(kind, airport) {
   const map = selectedAirports[kind];
-  if (!map.has(airport.code) && map.size >= (kind === 'origins' ? 10 : 200)) return error(tr('Hai raggiunto il numero massimo di aeroporti.','You have reached the maximum number of airports.'));
+  if (kind === 'destinations' && destinationCodes().includes(airport.code)) return;
+  if (!map.has(airport.code) && (kind === 'origins' ? map.size >= 10 : destinationCodes().length >= 200)) return error(tr('Hai raggiunto il numero massimo di aeroporti.','You have reached the maximum number of airports.'));
   map.set(airport.code, airport.city || airport.name || airport.code);
   renderAirports(kind);
 }
-// Whole countries as a destination: the airports linked to the chosen origins,
-// named by the browser in the page language. Loaded once per set of origins.
+// Keep the smaller catalog available. IATA includes airports without scheduled flights.
+function countryOptions(country) {
+  const all = [...country.airports, ...country.extra];
+  const options = [];
+  if (!country.iata_only && country.airports.length <= 200) {
+    options.push({...country, scope:tr('Catalogo voli','Flight catalog')});
+  }
+  if (country.extra.length || !options.length) {
+    const parts = Math.ceil(all.length / 200);
+    for (let i=0; i<parts; i++) {
+      const part = parts > 1 ? ' · ' + (i+1) + '/' + parts : '';
+      const scope = tr('Codici IATA, voli da verificare','IATA codes, flights unverified') + part;
+      options.push({...country, scope, airports:all.slice(i*200,(i+1)*200)});
+    }
+  }
+  return options;
+}
 const fold = text => text.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const countryNames = new Intl.DisplayNames([LANG],{type:'region'});
 let countryCatalog = {key:null, list:[]};
@@ -146,7 +174,7 @@ async function countryHits(q) {
   }
   const needle = fold(q);
   return countryCatalog.list.filter(c => fold(c.city).startsWith(needle) || c.country === needle)
-    .sort((a,b) => a.city.localeCompare(b.city,LANG)).slice(0,3);
+    .sort((a,b) => a.city.localeCompare(b.city,LANG)).slice(0,3).flatMap(countryOptions);
 }
 for (const kind of ['origins','destinations']) {
   const input = $(kind+'-query'), suggestions = $(kind+'-suggestions');
@@ -170,7 +198,7 @@ for (const kind of ['origins','destinations']) {
         if (sequence !== current || input.value.trim() !== q) return;
         const chosen = kind === 'destinations' ? new Set(destinationCodes()) : selectedAirports[kind];
         hits = [...countries.filter(c => !selectedAirports[kind].has('@'+c.country)), ...data.airports.filter(a => !chosen.has(a.code))];
-        suggestions.innerHTML = hits.map((a,i) => `<button type="button" class="ct-menu__item suggestion" role="option" aria-selected="false" id="${kind}-option-${i}" data-index="${i}"><span class="suggestion__icon">${icon(a.airports ? 'globe-hemisphere-west' : 'airplane-tilt')}</span><span class="suggestion__text"><span class="suggestion__title">${escapeHTML(a.city || a.name)}</span><small>${a.airports ? (a.linked ? `${tr('Tutto il paese','Whole country')} · ${countLabel(a.airports.length,tr('aeroporto collegato','connected airport'),tr('aeroporti collegati','connected airports'))}` : `${tr('Senza voli diretti','No direct flights')} · ${escapeHTML([...new Set(a.airports.map(x => x.city))].join(', '))}`) : escapeHTML(a.name)}</small></span>${a.airports ? `<img class="flag" src="/static/flags/${escapeHTML(a.country)}.png" alt="" width="20" height="15">` : `<span class="ct-tag">${escapeHTML(a.code)}</span>`}</button>`).join('');
+        suggestions.innerHTML = hits.map((a,i) => `<button type="button" class="ct-menu__item suggestion" role="option" aria-selected="false" id="${kind}-option-${i}" data-index="${i}"><span class="suggestion__icon">${icon(a.airports ? 'globe-hemisphere-west' : 'airplane-tilt')}</span><span class="suggestion__text"><span class="suggestion__title">${escapeHTML(a.city || a.name)}</span><small>${a.airports ? escapeHTML(a.scope + ' · ' + countLabel(a.airports.length,tr('aeroporto','airport'),tr('aeroporti','airports'))) : escapeHTML(a.name)}</small></span>${a.airports ? `<img class="flag" src="/static/flags/${escapeHTML(a.country)}.png" alt="" width="20" height="15">` : `<span class="ct-tag">${escapeHTML(a.code)}</span>`}</button>`).join('');
         suggestions.hidden = !hits.length; input.setAttribute('aria-expanded',String(!!hits.length));
       } catch { close(); }
     },200);
@@ -576,7 +604,7 @@ function renderExploration(job) {
   $('destination-groups').innerHTML = job.groups.length ? job.groups.map(group => {
     const t = group.featured, codes = group.destinations;
     const airports = codes.length === 1 ? airportInfo(codes[0]).name : `${codes.length} ${tr('aeroporti','airports')} · ${codes.join(', ')}`;
-    return `<button type="button" class="destination-card cw-card cw-card--raised" data-destination="${escapeHTML(cityValues.get(group.city) || group.destination)}"><span class="destination-name"><strong>${flag(codes[0])}${escapeHTML(group.city)}</strong><small>${escapeHTML(airports)}</small></span><span class="destination-price"><small>${tr('da','from')}</small>${money(group.cheapest.price)}</span><span class="destination-best">${icon('calendar-blank','xs')}${shortDay(t.date)}${t.return_date ? ' – '+shortDay(t.return_date) : ''} · ${tr('da','from')} ${escapeHTML(airportInfo(t.origin).city)}</span><span class="destination-more">${countLabel(group.count,tr('opzione','option'),tr('opzioni','options'))}${icon('caret-right','xs')}</span></button>`;
+    return `<button type="button" class="destination-card cw-card cw-card--raised" data-destination="${escapeHTML(cityValues.get(group.city) || group.destination)}"><span class="destination-name"><strong>${flag(codes[0])}${escapeHTML(group.city)}</strong><small>${escapeHTML(airports)}</small></span><span class="destination-price"><small>${tr('da','from')}</small>${money(group.cheapest.price)}</span>${insightStatus(group.cheapest.price_insight, true)}<span class="destination-best">${icon('calendar-blank','xs')}${shortDay(t.date)}${t.return_date ? ' – '+shortDay(t.return_date) : ''} · ${tr('da','from')} ${escapeHTML(airportInfo(t.origin).city)}</span><span class="destination-more">${countLabel(group.count,tr('opzione','option'),tr('opzioni','options'))}${icon('caret-right','xs')}</span></button>`;
   }).join('') : empty;
   $('results').innerHTML = job.results.length ? job.results.map(card).join('') : empty;
   $('prev-page').disabled = offset === 0; $('next-page').disabled = !job.has_more;
@@ -632,6 +660,79 @@ function leg(quote, title) {
     </div>
   </div>`;
 }
+// Google price insights. Only Google's own verdict is shown, and only when it
+// describes this trip (same airports, dates and price); otherwise we say why not.
+const insightLevels = {
+  low: {dot: 'success', text: 'ct-success', label: () => tr('Prezzo basso','Low price')},
+  typical: {dot: 'warning', text: 'ct-warning', label: () => tr('Prezzo nella norma','Typical price')},
+  high: {dot: 'danger', text: 'ct-danger', label: () => tr('Prezzo alto','High price')},
+};
+function insightReason(insight) {
+  const google = insight.google;
+  return {
+    pending: tr('Stiamo chiedendo a Google l’andamento dei prezzi…','Asking Google for price trends…'),
+    not_checked: tr('Google non ha fornito l’andamento dei prezzi per queste date.','Google gave no price trends for these dates.'),
+    no_data: tr('Google non pubblica l’andamento dei prezzi per questa ricerca.','Google publishes no price trends for this search.'),
+    baggage: tr('Con il bagaglio incluso nel prezzo Google non pubblica l’andamento dei prezzi.','With baggage in the price Google publishes no price trends.'),
+    route: tr('Aeroporti diversi all’andata e al ritorno: Google non ha un unico biglietto A/R da valutare.','Different airports out and back: Google has no single return ticket to rate.'),
+    mismatch: tr('La risposta di Google riguardava altri aeroporti o altre date.','Google’s answer was about other airports or dates.'),
+    flight_not_found: tr('Questi voli non sono tra i risultati di Google per queste date.','These flights are not among Google’s results for these dates.'),
+    price_differs: google ? tr(`Google valuta il prezzo più basso di questa ricerca, ${money(google.price)}, non questo.`,`Google rates the lowest price of this search, ${money(google.price)}, not this one.`) : tr('Il prezzo di Google è diverso da questo.','Google’s price differs from this one.'),
+  }[insight.reason] || tr('Confronto non disponibile.','Comparison not available.');
+}
+function insightStatus(insight, compact = false) {
+  if (!insight) return '';
+  const level = insight.status === 'available' && insightLevels[insight.level];
+  if (!level) {
+    if (compact) return '';
+    return `<p class="price-insight price-insight--none ct-secondary" title="${escapeHTML(insightReason(insight))}">${insight.reason === 'pending' ? tr('Andamento prezzi in arrivo…','Price trends on the way…') : tr('Andamento prezzi non disponibile','Price trends not available')}</p>`;
+  }
+  const saving = insight.difference ? `<span class="price-insight__detail">${tr(`${money(insight.difference)} in meno del solito`,`${money(insight.difference)} less than usual`)}</span>` : '';
+  // Inside a button (destination cards) only phrasing content is allowed: a span.
+  const tag = compact ? 'span' : 'p';
+  return `<${tag} class="price-insight"><span class="price-insight__level"><span class="ct-status-dot ct-status-dot--${level.dot}" aria-hidden="true"></span><strong class="${level.text}">${level.label()}</strong></span>${compact ? '' : `<span class="price-insight__detail">${tr('Di solito','Usually')} <span class="ct-tnum">${money(insight.low)}–${money(insight.high)}</span></span>${saving}`}</${tag}>`;
+}
+function historyChart(history, label) {
+  if (!history || history.length < 2) return '';
+  const prices = history.map(point => point[1]), low = Math.min(...prices), high = Math.max(...prices);
+  const span = high - low || 1, last = history.length - 1;
+  const points = history.map(([, price], index) => `${(index / last * 100).toFixed(2)} ${(36 - (price - low) / span * 32).toFixed(2)}`);
+  const stroke = 'M' + points.join(' L');
+  const day = ms => new Date(ms).toLocaleDateString(LOCALE, {day:'numeric', month:'short'});
+  const summary = tr(`${label}: dal ${day(history[0][0])} al ${day(history[last][0])}, da ${money(prices[0])} a ${money(prices[last])}, minimo ${money(low)}, massimo ${money(high)}.`,
+    `${label}: from ${day(history[0][0])} to ${day(history[last][0])}, from ${money(prices[0])} to ${money(prices[last])}, lowest ${money(low)}, highest ${money(high)}.`);
+  return `<figure class="ct-chart price-history"><svg class="ct-line" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="${escapeHTML(summary)}"><line class="ct-line__grid" x1="0" y1="40" x2="100" y2="40"/><path class="ct-line__area" d="${stroke} L100 40 L0 40Z"/><path class="ct-line__stroke" d="${stroke}"/></svg><figcaption class="price-history__axis ct-secondary"><span>${day(history[0][0])} · ${money(prices[0])}</span><span>${tr('min','low')} ${money(low)} · ${tr('max','high')} ${money(high)}</span><span>${day(history[last][0])} · ${money(prices[last])}</span></figcaption></figure>`;
+}
+function insightBody(insight, label) {
+  if (!insight) return '';
+  const checked = (insight.checked_at || insight.google?.checked_at) ? new Date(insight.checked_at || insight.google.checked_at).toLocaleString(LOCALE, {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
+  const google = insight.status === 'available' ? insight : insight.google;
+  const lines = [];
+  if (insight.status === 'available') lines.push(insightStatus(insight));
+  else lines.push(`<p class="price-insight-reason">${escapeHTML(insightReason(insight))}</p>`);
+  if (google && insight.status !== 'available') lines.push(`<p class="ct-secondary">${tr(`Per questa ricerca Google indica prezzi abituali di ${money(google.low)}–${money(google.high)}.`,`For this search Google lists usual prices of ${money(google.low)}–${money(google.high)}.`)}</p>`);
+  if (insight.history) lines.push(historyChart(insight.history, label));
+  if (checked) lines.push(`<p class="price-insight-source ct-secondary">${tr('Dati di Google Flights del ','Google Flights data from ')}${checked}</p>`);
+  return lines.join('');
+}
+function legInsightsMarkup(id) {
+  const data = legInsights.get(id);
+  if (!data) return '';
+  if (data.error) return `<p class="ct-callout ct-callout--warning">${escapeHTML(data.error)}</p>`;
+  return ['outbound','inbound'].filter(side => data[side]).map(side => {
+    const title = side === 'outbound' ? tr('Andata','Outbound') : tr('Ritorno','Return');
+    return `<section class="leg-insight"><h4>${title}</h4>${insightBody(data[side], tr('Prezzi del volo di ','Prices of the ') + title.toLowerCase())}</section>`;
+  }).join('');
+}
+function insightDetails(pair) {
+  const insight = pair.price_insight;
+  if (!insight || insight.reason === 'pending') return '';
+  const round = !!pair.inbound;
+  return `<details class="ct-disclosure price-insight-panel" data-insight="${escapeHTML(pair.id)}"${openInsights.has(pair.id) ? ' open' : ''}><summary><span>${tr('Andamento dei prezzi su Google','Price trends on Google')}</span>${icon('caret-right','sm')}</summary><div class="ct-disclosure__body">
+    ${insightBody(insight, round ? tr('Prezzi di questa ricerca andata e ritorno','Prices of this return search') : tr('Prezzi di questa ricerca','Prices of this search'))}
+    ${round ? `<div class="leg-insights-actions"><button type="button" class="ct-button ct-button--sm leg-insights-button"${legInsights.has(pair.id) && !legInsights.get(pair.id).error ? ' hidden' : ''}>${tr('Approfondisci andata e ritorno','Check outbound and return')}</button><span class="leg-insights-status ct-secondary" role="status"></span></div><div class="leg-insights">${legInsightsMarkup(pair.id)}</div>` : ''}
+  </div></details>`;
+}
 function card(pair) {
   const outbound = pair.outbound, first = outbound.segments[0], last = outbound.segments.at(-1);
   const origin = first.from_code, dest = last.to_code, round = !!pair.inbound;
@@ -654,9 +755,11 @@ function card(pair) {
       <div class="legs">${leg(outbound,tr('Andata','Outbound'))}${round ? leg(pair.inbound,tr('Ritorno','Return')) : ''}</div>
       ${round && dest !== away ? `<p class="ct-callout ct-callout--warning trip-notice">${tr(`Arrivi a ${escapeHTML(airportInfo(dest).name)} e riparti da ${escapeHTML(airportInfo(away).name)}: il trasferimento è a carico tuo.`,`You land at ${escapeHTML(airportInfo(dest).name)} and fly back from ${escapeHTML(airportInfo(away).name)}: getting between them is up to you.`)}</p>` : ''}
       <div class="trip-facts">${tags}</div>
+      ${insightDetails(pair)}
     </div>
     <div class="cw-result__side trip-side">
       <div class="cw-price trip-price"><strong>${money(pair.price)}</strong><span>${round ? tr('andata e ritorno','return') : tr('solo andata','one way')}${people > 1 ? `, ${people} ${tr('persone','people')}` : ''}</span></div>
+      ${insightStatus(pair.price_insight)}
       ${single ? `<p class="ct-callout single-ticket" title="${tr('Prezzo di Google per un solo biglietto di andata e ritorno con questo volo di andata. Il ritorno si sceglie su Google e può non essere quello mostrato qui.','Google’s price for a single return ticket with this outbound flight. The return is chosen on Google and may not be the one shown here.')}">${tr(`Con questa andata Google vende un biglietto A/R unico da ${money(single)}, ma con un ritorno che può essere diverso da questo.`,`With this outbound Google sells a single return ticket from ${money(single)}, but its return may differ from this one.`)}</p>` : ''}
       ${link(primary, `${tr('Vedi offerta','View deal')}${icon('arrow-up-right','sm')}`, 'ct-button ct-button--sm cw-button-ink trip-offer')}
       ${round ? `<div class="leg-links">${link(outbound.booking_url,tr('Solo andata','Outbound only'),'ct-link')}${link(pair.inbound.booking_url,tr('Solo ritorno','Return only'),'ct-link')}</div>` : ''}
@@ -668,7 +771,27 @@ function card(pair) {
 $('results').addEventListener('error',event => {
   if (event.target.matches('img.airline-logo')) event.target.hidden = true;
 },true);
+$('results').addEventListener('toggle', event => {
+  const panel = event.target.closest?.('[data-insight]');
+  if (panel) panel.open ? openInsights.add(panel.dataset.insight) : openInsights.delete(panel.dataset.insight);
+}, true);
+// Outbound and return asked one by one, on request; the answers stay for this page.
+async function askLegInsights(button) {
+  const article = button.closest('[data-id]'), id = article.dataset.id, status = article.querySelector('.leg-insights-status');
+  button.disabled = true; status.textContent = tr('Chiedo a Google…','Asking Google…');
+  try {
+    legInsights.set(id, await api(`/api/search/jobs/${jobId}/results/${id}/price-insights/legs`,'POST',{}));
+    status.textContent = '';
+  } catch(e) {
+    legInsights.set(id, {error: `${tr('Non è stato possibile chiedere a Google','Could not ask Google')}: ${e.message}`});
+    status.textContent = '';
+  } finally { button.disabled = false; }
+  article.querySelector('.leg-insights').innerHTML = legInsightsMarkup(id);
+  button.hidden = !legInsights.get(id).error;
+}
 $('results').onclick = async event => {
+  const legButton = event.target.closest('button.leg-insights-button');
+  if (legButton) { askLegInsights(legButton); return; }
   const button = event.target.closest('button.recheck'); if (!button) return;
   const article = button.closest('[data-id]'), output = article.querySelector('.recheck-output');
   if (rechecking) return;

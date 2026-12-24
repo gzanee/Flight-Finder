@@ -66,6 +66,10 @@
           <label id="destination-set-field" class="destination-set"><span class="ct-visually-hidden">{{ tr('Che tipo di meta', 'Kind of destination') }}</span><select id="destination-set"><option value="real">{{ tr('Tutte le mete raggiungibili', 'Every reachable destination') }}</option>{% for key, info in destination_sets.items() %}<option value="{{ key }}">{{ translate(info[0]) }}</option>{% endfor %}</select>{{ caret() }}</label>
           <div id="destinations-picker" class="airport-picker" hidden>
             <div class="airport-chips" id="destinations-chips"></div>
+            <details id="country-preview" hidden>
+              <summary class="ct-secondary">{{ tr('Vedi aeroporti inclusi', 'View included airports') }}</summary>
+              <div id="country-list" class="ct-secondary"></div>
+            </details>
             <input id="destinations-query" class="route-input" placeholder="{{ tr('Città, aeroporto o paese', 'City, airport or country') }}" autocomplete="off" role="combobox" aria-label="{{ tr('Aggiungi aeroporto di destinazione', 'Add a destination airport') }}" aria-expanded="false" aria-autocomplete="list" aria-controls="destinations-suggestions">
             <div class="suggestions ct-menu" id="destinations-suggestions" role="listbox" aria-label="{{ tr('Aeroporti di destinazione suggeriti', 'Suggested destination airports') }}" hidden></div>
           </div>
@@ -194,6 +198,7 @@
           <div class="cw-filters__group">
             <label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Prezzo massimo', 'Maximum price') }}</span><span class="ct-textfield ct-textfield--md"><input id="filter-price" class="ct-textfield__input" type="number" min="0" step="1" placeholder="{{ tr('Qualsiasi', 'Any') }}"><span class="ct-secondary">€</span></span></label>
             <label class="ct-form-item" id="filter-hours-field"><span class="ct-form-item__label">{{ tr('Tempo a destinazione', 'Time at destination') }}</span><span class="ct-select ct-select--block"><select id="filter-hours"><option value="">{{ tr('Qualsiasi', 'Any') }}</option><option value="24">{{ tr('Almeno 24 ore', 'At least 24 hours') }}</option><option value="36">{{ tr('Almeno 36 ore', 'At least 36 hours') }}</option><option value="48">{{ tr('Almeno 48 ore', 'At least 48 hours') }}</option><option value="60">{{ tr('Almeno 60 ore', 'At least 60 hours') }}</option></select>{{ caret() }}</span></label>
+            <label class="ct-form-item"><span class="ct-form-item__label">{{ tr('Convenienza secondo Google', 'Deal according to Google') }}</span><span class="ct-select ct-select--block"><select id="filter-deal"><option value="">{{ tr('Qualsiasi', 'Any') }}</option><option value="low">{{ tr('Solo prezzi bassi', 'Low prices only') }}</option><option value="not_high">{{ tr('Prezzi bassi o nella norma', 'Low or typical prices') }}</option></select>{{ caret() }}</span></label>
             <label class="ct-form-item" id="filter-home-field"><span class="ct-form-item__label">{{ tr('Rientro entro le', 'Home by') }}</span><input id="filter-home" class="ct-time-input" type="time"></label>
           </div>
           <div class="cw-filters__group">
@@ -218,7 +223,7 @@
           <span class="cw-toolbar__spacer"></span>
           <button id="density" class="ct-chip density-switch" type="button" aria-pressed="false" hidden>{{ icon('rows') }}{{ tr('Vista compatta', 'Compact view') }}</button>
           <span id="filter-count" class="ct-badge" role="status"></span>
-          <label class="ct-select sort"><span class="ct-visually-hidden">{{ tr('Ordina per', 'Sort by') }}</span><select id="result-sort"><option value="price">{{ tr('Prezzo più basso', 'Lowest price') }}</option><option value="useful">{{ tr('Più tempo a destinazione', 'Most time at destination') }}</option><option value="duration">{{ tr('Voli più brevi', 'Shortest flights') }}</option><option value="departure">{{ tr('Partenza più vicina', 'Earliest departure') }}</option></select>{{ caret() }}</label>
+          <label class="ct-select sort"><span class="ct-visually-hidden">{{ tr('Ordina per', 'Sort by') }}</span><select id="result-sort"><option value="price">{{ tr('Prezzo più basso', 'Lowest price') }}</option><option value="useful">{{ tr('Più tempo a destinazione', 'Most time at destination') }}</option><option value="duration">{{ tr('Voli più brevi', 'Shortest flights') }}</option><option value="departure">{{ tr('Partenza più vicina', 'Earliest departure') }}</option><option value="deal">{{ tr('Più conveniente secondo Google', 'Best deal according to Google') }}</option></select>{{ caret() }}</label>
         </div>
         <p id="result-feedback" class="result-feedback" role="status"></p>
         <div id="destination-groups" class="destination-grid"></div>

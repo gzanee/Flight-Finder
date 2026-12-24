@@ -6,6 +6,7 @@ import math
 import re
 from dataclasses import dataclass
 
+from . import price_insights as insights
 from .airports import details as airport_details
 from .flexible import SearchValidationError
 
@@ -13,6 +14,9 @@ PAGE_SIZE = 50
 MAX_EXTRA_EUROS = 20
 MAX_EXTRA_SHARE = 0.5
 MAX_EUROS_PER_HOUR = 3
+# "Convenienza" filter: which Google levels pass. Trips without a verified
+# Google verdict never pass it: no level is assumed for them.
+DEAL_LEVELS = {"low": {"low"}, "not_high": {"low", "typical"}}
 
 
 def number(value, label):
@@ -47,6 +51,7 @@ class ResultFilters:
     airline: str = ""
     home_before: str = ""
     excluded: tuple[str, ...] = ()
+    deal: str = ""
 
     @classmethod
     def parse(cls, args):
@@ -54,6 +59,9 @@ class ResultFilters:
         if home_before and not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", home_before):
             raise SearchValidationError("Orario di rientro non valido.")
         excluded = codes(args.get("exclude"))
+        deal = args.get("deal", "")
+        if deal and deal not in DEAL_LEVELS:
+            raise SearchValidationError("Filtro convenienza non valido.")
         return cls(
             max_price=number(args.get("max_price"), "Prezzo massimo"),
             min_hours=number(args.get("min_hours"), "Ore minime"),
@@ -63,6 +71,7 @@ class ResultFilters:
             airline=code(args.get("airline"), 2),
             home_before=home_before,
             excluded=excluded,
+            deal=deal,
         )
 
     def matches(self, trip):
@@ -75,6 +84,7 @@ class ResultFilters:
             not self.destination or destination in self.destination.split(","),
             destination not in self.excluded,
             not self.airline or all(s["airline_code"] == self.airline for s in segments(trip)),
+            not self.deal or deal_level(trip) in DEAL_LEVELS[self.deal],
         )
         return all(checks) and self.matches_return(trip)
 
@@ -96,7 +106,15 @@ def segments(trip):
     ]
 
 
+def deal_level(trip):
+    """Google's level for this trip, only when the comparison was verified."""
+    insight = trip.get("price_insight") or {}
+    return insight.get("level") if insight.get("status") == "available" else None
+
+
 def sort_key(trip, sort):
+    if sort == "deal":
+        return (*insights.sort_key(trip), trip["price"], -(trip["useful_minutes"] or 0), trip["id"])
     if sort == "useful":
         return (-(trip["useful_minutes"] or 0), trip["price"], trip["id"])
     if sort == "duration":
@@ -121,6 +139,7 @@ def summary(trip):
         "useful_minutes": trip["useful_minutes"],
         "destination_airport_change": trip.get("destination_airport_change", False),
         "needs_recheck": trip["needs_recheck"],
+        "price_insight": trip.get("price_insight"),
     }
 
 

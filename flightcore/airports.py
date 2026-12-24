@@ -413,32 +413,36 @@ MAIN_AIRPORTS = {
 
 
 def countries(origins: list[str]) -> dict[str, dict]:
-    """Airports to pick a whole country at once, by ISO country code.
-
-    `linked` countries list the candidates of an "Ovunque" search: the route
-    catalogs of the origins, or the general pool for origins without one.
-    The other countries list the airports the portal knows from any catalog,
-    curated set or `MAIN_AIRPORTS`: no direct flight from these origins is on record.
-    Like the catalogs, neither list is exhaustive.
-    """
+    """Keep routes first, then other known airports and optional IATA candidates."""
     from . import routes
 
     snapshot = json.loads(routes.SNAPSHOT.read_text())
     pool = {c for codes in snapshot.values() if isinstance(codes, list) for c in codes}
-    linked = {code for origin in origins for code in routes.destinations(origin.upper())} or pool
+    linked = {code for origin in origins for code in routes.destinations(origin.upper())}
     known = pool | {code for _label, codes in DESTINATION_SETS.values() for code in codes}
     known |= {code for codes in MAIN_AIRPORTS.values() for code in codes.split()}
     grouped: dict[str, dict] = {}
-    for is_linked, codes in ((True, linked), (False, known - linked)):
-        for code in sorted(codes):
-            info = details(code)
-            if not exists(code) or not info["country"] or code.upper() in map(str.upper, origins):
-                continue
-            entry = grouped.setdefault(info["country"], {"linked": is_linked, "airports": []})
-            if entry["linked"] == is_linked:
-                entry["airports"].append(
-                    {"code": code, "city": info["city"], "name": info["name"]}
-                )
+    homes = {origin.upper() for origin in origins}
+    candidates = known | linked
+    for code in sorted((candidates | set(_airport_metadata())) - homes):
+        info = details(code)
+        country = info["country"]
+        if not exists(code) or len(country) != 2 or not country.isalpha():
+            continue
+        entry = grouped.setdefault(country, {"linked": False, "airports": [], "extra": []})
+        if code in candidates:
+            entry["linked"] |= code in linked
+            entry["airports"].append(
+                {"code": code, "city": info["city"], "name": info["name"]}
+            )
+        else:
+            entry["extra"].append({"code": code, "city": info["city"]})
+    for entry in grouped.values():
+        entry["airports"].sort(key=lambda item: item["code"] not in linked)
+        if not entry["airports"]:
+            entry["airports"] = entry.pop("extra")
+            entry["extra"] = []
+            entry["iata_only"] = True
     return grouped
 
 

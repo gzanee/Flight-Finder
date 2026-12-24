@@ -132,6 +132,16 @@ PHRASES = {
     "Il prezzo o gli orari non rispettano più i filtri.": (
         "The price or the times no longer match the filters."
     ),
+    "Troppe risposte Google incomplete di seguito. Attendi due minuti e premi Riprendi.": (
+        "Too many consecutive incomplete responses from Google. Wait two minutes and press Resume."
+    ),
+    "Google ha restituito dati incompleti. Tratta da verificare.": (
+        "Google returned incomplete data. This route still needs to be checked."
+    ),
+    "Impossibile aprire la cache locale delle ricerche.": "Cannot open the local search cache.",
+    "Un'altra ricerca sta già usando Google Flights. Riprova quando termina.": (
+        "Another search is using Google Flights. Try again when it finishes."
+    ),
     "Google limita le richieste. Ricerca fermata; riprova più tardi.": (
         "Google is rate limiting requests. Search stopped; try again later."
     ),
@@ -140,6 +150,11 @@ PHRASES = {
     ),
     "Google ha limitato le richieste. Nessun tentativo automatico.": (
         "Google rate limited the requests. No automatic retry."
+    ),
+    "Google chiede il consenso ai cookie e non è stato possibile rifiutarlo "
+    "automaticamente. Ricerca fermata: nessuna pagina è stata letta come zero voli.": (
+        "Google is asking for cookie consent and it could not be rejected "
+        "automatically. Search stopped: no page was read as zero flights."
     ),
     "Pagina Google senza dati voli: consenso, blocco o formato cambiato.": (
         "Google page without flight data: consent screen, block or changed format."
@@ -196,6 +211,7 @@ PATTERNS = [
     (r"Con scalo · (?P<rest>.+)", "With stops · {rest}"),
     (r"Ritorno: (?P<rest>.+)", "Return: {rest}"),
     (r"Confronto con biglietto A/R: (?P<rest>.+)", "Comparing with a return ticket: {rest}"),
+    (r"Andamento prezzi Google: (?P<rest>.+)", "Google price trends: {rest}"),
 ]
 _PATTERNS = [(re.compile(pattern + r"\Z", re.S), template) for pattern, template in PATTERNS]
 
