@@ -13,7 +13,7 @@ Search flights, compare combinations and decide how much to spend — and how mu
 
 **English** · [Italiano](README.it.md)
 
-[Preview](#preview) · [Features](#features) · [Quick start](#quick-start) · [Architecture](#architecture) · [API reference (Italian)](docs/API.md) · [Tests](#tests) · [Data and limitations](#data-coverage-and-limitations) · [Android](https://github.com/gzanee/Flight-Finder-Mobile)
+[Video walkthrough](https://drive.google.com/file/d/1VX9uFXe6Yb1xDC2Zb6Zua_-LSZJMe3Ki/view?usp=sharing) · [Preview](#preview) · [Offline demo](#offline-demo) · [Features](#features) · [Quick start](#quick-start) · [Architecture](#architecture) · [API reference (Italian)](docs/API.md) · [Tests](#tests) · [Data and limitations](#data-coverage-and-limitations) · [Android](https://github.com/gzanee/Flight-Finder-Mobile)
 
 </div>
 
@@ -26,6 +26,8 @@ It starts with a practical question: *where can I go within my budget and the ti
 > **Choose where you fly from.** Search Italian and international airports in the catalog by name, city or IATA code. **Venice (VCE) and Treviso (TSF) are simply the author's convenient defaults: you can remove and replace them.** They do not restrict the search engine.
 
 ## Preview
+
+[Watch the earlier product walkthrough](https://drive.google.com/file/d/1VX9uFXe6Yb1xDC2Zb6Zua_-LSZJMe3Ki/view?usp=sharing) (the screenshots below reflect the newer interface). A runnable, read-only **[offline demo](#offline-demo)** uses the real result-browsing logic with fictional flight data, without private dependencies or Google requests.
 
 Can you leave after work on Friday and get home on Sunday? Set the hours and compare how much time each fare buys you at your destination.
 
@@ -135,8 +137,8 @@ there are no longer separate pages or workers.
 - **Three ways to choose**: cheapest trip, most time at destination and
   best trade-off. The last option shows the extra euros and hours gained:
   it allows an extra cost up to the greater of €20 or 50% of the minimum
-  price, and up to €3 per extra hour. It then picks the lowest cost per
-  additional hour among qualifying trips. If none is worthwhile, it says so.
+  price, and up to €3 per extra hour. It then picks the lowest total fare per
+  hour at destination among qualifying trips. If none is worthwhile, it says so.
   One-way searches only suggest the cheapest option; trips involving an
   airport change at the destination are excluded from time comparisons.
 
@@ -158,7 +160,34 @@ partial when the search is incomplete.
 
 Filtering saved results does not start a new Google search.
 
+## Offline demo
+
+Try the comparison, filters and recommendation logic locally without access to Contrail or the live flight provider. The demo has its own simplified interface and uses **fictional flight data**, not current offers.
+
+With Python 3.12:
+
+```bash
+git clone https://github.com/gzanee/Flight-Finder.git
+cd Flight-Finder
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-demo.txt
+python demo.py
+```
+
+Open **[http://127.0.0.1:5050](http://127.0.0.1:5050/)**. Try comparing by price, time at destination, origin and destination. Everything is read-only: the demo calls `flightcore/result_browser.py` on six deterministic sample trips, with no live search, private package, Node.js or credentials required.
+
+To run the demo smoke tests (separate from the full engine test suite):
+
+```bash
+python -m unittest tests.test_portfolio_demo
+```
+
+On Windows use `.venv\\Scripts\\activate` to activate the virtual environment.
+
 ## Quick start
+
+> The full live-search application currently requires authorized access to the private Contrail package. External reviewers can run the offline demo above with no package credentials.
 
 Verified with **Python 3.12**. Dependencies are pinned in [requirements.txt](requirements.txt); one package is installed from Git, so **Git** is also required.
 
@@ -354,6 +383,6 @@ It is designed as a **local, single-process service**. It does not include authe
 
 ## License
 
-MIT. Dependencies retain their respective licenses:
+[MIT](LICENSE) for the code in this repository. Contrail remains a separate private dependency and is not included in this license. Other dependencies retain their respective licenses:
 [punitarani/fli](https://github.com/punitarani/fli) and
 [AWeirdDev/flights](https://github.com/AWeirdDev/flights).
